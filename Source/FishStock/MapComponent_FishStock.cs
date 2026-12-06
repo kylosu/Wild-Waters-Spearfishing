@@ -13,13 +13,12 @@ public partial class MapComponent_FishStock : MapComponent
     private FishStockModel stock;
     private List<SavedBody> loadedBodies;
 
-    // Reef and kelp, one FloorMark byte per cell, over plain ocean terrain. Null while the map has neither.
-    private byte[] reef;
-    private int reefCount, kelpCount;
+    // The reef grid (reef and kelp over plain ocean terrain), its counts and the grown floor (ADR 0025), saved as "reef" and
+    // "grownCells". Made on first use rather than in the constructor so it never reads map.cellIndices before the map has them,
+    // and never replaced, because the nursery holds a delegate to it.
+    private SeaFloor seaFloor;
 
-    // Grown floor (ADR 0025): the cells a starter or a frame turned into reef or kelp. Natural reef and kelp are never here. It
-    // decides where the nursery places frames and which nursery cells the overlay shades. Cell indices, saved as "grownCells".
-    private readonly HashSet<int> grown = new();
+    private SeaFloor Floor => seaFloor ??= new SeaFloor(map.cellIndices.NumGridCells, urchins, i => IsOcean(map.terrainGrid.TerrainAt(i)));
 
     public MapComponent_FishStock(Map map) : base(map)
     {
@@ -60,14 +59,13 @@ public partial class MapComponent_FishStock : MapComponent
         stock?.Notify_WaterChanged();
     }
 
-    public int ReefCellCount => reefCount;
+    public int ReefCellCount => Floor.ReefCount;
 
-    public int KelpCellCount => kelpCount;
+    public int KelpCellCount => Floor.KelpCount;
 
     // The mark on one cell where it shows: landfill, a bridge or a floor over it hides reef and kelp, and taking that away
     // brings them back.
-    public FloorMark MarkAt(int index) =>
-        reef == null || reef[index] == 0 || !IsOcean(map.terrainGrid.TerrainAt(index)) ? FloorMark.Bare : (FloorMark)reef[index];
+    public FloorMark MarkAt(int index) => Floor.MarkAt(index);
 
     public FloorMark MarkAt(IntVec3 cell) => MarkAt(map.cellIndices.CellToIndex(cell));
 
@@ -77,7 +75,7 @@ public partial class MapComponent_FishStock : MapComponent
     public FloorMark GeneratedMarkAt(IntVec3 cell)
     {
         int index = map.cellIndices.CellToIndex(cell);
-        return reef == null || grown.Contains(index) ? FloorMark.Bare : (FloorMark)reef[index];
+        return Floor.IsGrown(index) ? FloorMark.Bare : Floor.StoredMarkAt(index);
     }
 
     public bool IsReef(int index) => MarkAt(index) == FloorMark.Reef;
@@ -90,7 +88,7 @@ public partial class MapComponent_FishStock : MapComponent
     // An urchin barren's cells, barren or recovering, keep their mark but count as neither (threat events ticket 02).
     public bool IsReefOrKelp(IntVec3 cell) => IsReefOrKelp(map.cellIndices.CellToIndex(cell));
 
-    private bool IsReefOrKelp(int index) => MarkAt(index) != FloorMark.Bare && !urchins.IsGrazed(index);
+    private bool IsReefOrKelp(int index) => Floor.Shows(index);
 
     // The catch chance's floor factor at a cell, and how divers rank dive spots: above 1 over reef and kelp, 1 elsewhere.
     public float FloorFactorAt(int index) => FloorRules.FloorFactor(LiveMarkAt(index));
@@ -100,8 +98,7 @@ public partial class MapComponent_FishStock : MapComponent
     // Marks or clears reef on one cell; clearing leaves kelp alone.
     public void SetReef(IntVec3 cell, bool value)
     {
-        int index = map.cellIndices.CellToIndex(cell);
-        FloorMark now = reef == null ? FloorMark.Bare : (FloorMark)reef[index];
+        FloorMark now = Floor.StoredMarkAt(map.cellIndices.CellToIndex(cell));
         if (value) SetMark(cell, FloorMark.Reef);
         else if (now == FloorMark.Reef) SetMark(cell, FloorMark.Bare);
     }
@@ -112,38 +109,33 @@ public partial class MapComponent_FishStock : MapComponent
     public void SetMark(IntVec3 cell, FloorMark mark)
     {
         int index = map.cellIndices.CellToIndex(cell);
-        FloorMark now = reef == null ? FloorMark.Bare : (FloorMark)reef[index];
-        if (now == mark) return;
+        PassOn(cell, index, mark, Floor.Write(index, mark));
+    }
+
+    // Passes one floor write on to everything that draws or counts the floor, in the order SetMark always used.
+    private void PassOn(IntVec3 cell, int index, FloorMark mark, FloorChange change)
+    {
+        if (!change.Changed) return;
         // Cleared floor is no longer restored floor, and a nursery cell shades as waiting again.
-        if (mark == FloorMark.Bare && grown.Contains(index))
-        {
-            grown.Remove(index);
-            nursery?.Notify_ShadeChanged(index);
-        }
-        reef ??= new byte[map.cellIndices.NumGridCells];
-        Count(now, -1);
-        Count(mark, 1);
-        bool wasShown = IsReefOrKelp(index);
-        reef[index] = (byte)mark;
-        stock?.Notify_FloorChanged(index, wasShown, IsReefOrKelp(index));
+        if (change.LeftGrown) nursery?.Notify_ShadeChanged(index);
+        stock?.Notify_FloorChanged(index, change.WasShown, change.IsShown);
         // Cleared floor is no longer grazed either: only reef and kelp can be barren (threat events ticket 02).
         if (mark == FloorMark.Bare) urchins.Remove(index);
         // The edge fade reaches one cell past the patch, which can sit in the next section.
         map.mapDrawer.MapMeshDirty(cell, (ulong)MapMeshFlagDefOf.Terrain, regenAdjacentCells: true, regenAdjacentSections: false);
     }
 
-    public bool IsGrown(IntVec3 cell) => grown.Contains(map.cellIndices.CellToIndex(cell));
+    public bool IsGrown(IntVec3 cell) => Floor.IsGrown(map.cellIndices.CellToIndex(cell));
 
-    public int GrownCellCount => grown.Count;
+    public int GrownCellCount => Floor.GrownCount;
 
     // Grows one cell (ADR 0025): it takes `kind` and joins the grown floor the nursery places frames beside. It stays in the
     // reef nursery.
     public void Grow(IntVec3 cell, FloorMark kind)
     {
         if (kind == FloorMark.Bare) return;
-        SetMark(cell, kind);
         int index = map.cellIndices.CellToIndex(cell);
-        grown.Add(index);
+        PassOn(cell, index, kind, Floor.Grow(index, kind));
         // A grown nursery cell shades fainter (ticket 09).
         nursery?.Notify_ShadeChanged(index);
     }
@@ -154,12 +146,6 @@ public partial class MapComponent_FishStock : MapComponent
     {
         ConvertOldRestorationMarks();
         ManagementGate.Apply(map);
-    }
-
-    private void Count(FloorMark mark, int by)
-    {
-        if (mark == FloorMark.Reef) reefCount += by;
-        else if (mark.IsKelp()) kelpCount += by;
     }
 
     // Regrowth is hourly; on other ticks this is one integer compare. The rule follows the fish stock management setting:
@@ -217,16 +203,12 @@ public partial class MapComponent_FishStock : MapComponent
             Scribe_Collections.Look(ref bodyFractions, "fishBodyFractions", LookMode.Value);
         }
         // Kelp shares the reef grid (ticket 38), so saves gain no field and old saves load unchanged.
-        byte[] reefSaved = saving && reefCount + kelpCount > 0 ? reef : null;
+        byte[] reefSaved = saving ? Floor.Bytes() : null;
         DataExposeUtility.LookByteArray(ref reefSaved, "reef");
         // Grown floor (ADR 0025), written only while there is some.
-        List<int> grownCells = saving && grown.Count > 0 ? new List<int>(grown) : null;
+        List<int> grownCells = saving && Floor.GrownCount > 0 ? new List<int>(Floor.GrownCells) : null;
         if (!saving || grownCells != null) Scribe_Collections.Look(ref grownCells, "grownCells", LookMode.Value);
-        if (Scribe.mode == LoadSaveMode.LoadingVars)
-        {
-            grown.Clear();
-            if (grownCells != null) grown.UnionWith(grownCells);
-        }
+        if (Scribe.mode == LoadSaveMode.LoadingVars) Floor.LoadGrown(grownCells);
         // The reef nursery (ticket 08), written only while it has cells.
         Nursery.ExposeData();
         // What each artificial reef frame will grow into (ticket 10), written only while some has a plan.
@@ -251,11 +233,7 @@ public partial class MapComponent_FishStock : MapComponent
                 for (int i = 0; i < bodyCells.Count && i < bodyFractions.Count; i++) loadedBodies.Add(new SavedBody(bodyCells[i], bodyFractions[i]));
             }
             stock = null;
-            reef = reefSaved != null && reefSaved.Length == map.cellIndices.NumGridCells ? reefSaved : null;
-            reefCount = kelpCount = 0;
-            if (reef != null)
-                foreach (byte b in reef)
-                    Count((FloorMark)b, 1);
+            Floor.LoadBytes(reefSaved);
         }
     }
 

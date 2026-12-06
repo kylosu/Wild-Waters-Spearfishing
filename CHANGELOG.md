@@ -2,6 +2,14 @@
 
 <!-- Agent read route: read only the newest relevant release; locate older versions by searching `^## ` headings. -->
 
+## 2026-12-06
+
+Version 0.3.2.
+
+### Changed
+
+- Cut the skill experience from spearfishing to a quarter. A diver now gains about 100 Melee an hour at sea, or Shooting with a speargun, instead of about 400.
+
 ## 2026-12-05
 
 Version 0.3.1.

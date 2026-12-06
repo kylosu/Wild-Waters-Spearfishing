@@ -94,8 +94,7 @@ public class SectionLayer_SurfFoam : SectionLayer
         var vertStrength = new List<float>();
         var vertBore = new List<float>();
         var wave = new List<float>();
-        var index = new int[w * h];
-        for (int k = 0; k < index.Length; k++) index[k] = -1;
+        var index = SurfGrid.NewWeld(w, h);
         float altitude = AltitudeLayer.TerrainScatter.AltitudeFor() + 0.003f;
         int Vertex(int i, int j)
         {
@@ -112,18 +111,13 @@ public class SectionLayer_SurfFoam : SectionLayer
             wave.Add(WavesBridge.SurfUv(x, z, distance).y);
             return index[at];
         }
-        for (int j = 0; j < h - 1; j++)
-            for (int i = 0; i < w - 1; i++)
-            {
-                int at = j * w + i;
-                if (Mathf.Max(Mathf.Max(strength[at], strength[at + 1]), Mathf.Max(strength[at + w], strength[at + w + 1])) <= 0f
-                    && Mathf.Max(Mathf.Max(boreStrength[at], boreStrength[at + 1]), Mathf.Max(boreStrength[at + w], boreStrength[at + w + 1])) <= 0f) continue;
-                int x = rect.minX + i, z = rect.minZ + j;
-                if (field.Covered(x, z) || !field.HasRow(z)) continue;
-                int a = Vertex(i, j), b = Vertex(i, j + 1), c = Vertex(i + 1, j + 1), d = Vertex(i + 1, j);
-                tris.Add(a); tris.Add(b); tris.Add(c);
-                tris.Add(a); tris.Add(c); tris.Add(d);
-            }
+        // A quad shows where the foam or the bore has any strength at one of its corners.
+        var quads = new SurfGrid.Quads(strength, boreStrength, w, h);
+        while (quads.Next(out int i, out int j))
+        {
+            if (field.Covered(rect.minX + i, rect.minZ + j) || !field.HasRow(rect.minZ + j)) continue;
+            SurfGrid.Triangles(Vertex(i, j), Vertex(i, j + 1), Vertex(i + 1, j + 1), Vertex(i + 1, j), tris);
+        }
         if (tris.Count == 0) return;
 
         var part = new Part { Turned = turned, Frames = new Mesh[FoamFrames] };

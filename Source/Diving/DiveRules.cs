@@ -20,8 +20,9 @@ public static class DiveRules
     public const int CatchRollCycleTicks = 240;
     public const float CatchRollTicks = CatchRollCycleTicks / (1f + SurfaceShareOfDive);
 
-    // Experience in the dive skill (Melee for spears, Shooting for spearguns) for every catch roll, caught or not.
-    public const float SkillXpPerRoll = 40f;
+    // Experience in the dive skill (Melee for spears, Shooting for spearguns) for every catch roll, caught or not: about
+    // 100 an hour at sea. It was 40 (about 400 an hour), which made a safe day of fishing a fast way to train Melee.
+    public const float SkillXpPerRoll = 10f;
 
     // Moving under the water: the next waypoint is this many cells away, in a straight line over allowed water.
     public const float UnderwaterWaypointMin = 2f;

@@ -120,16 +120,18 @@ internal sealed class FishShoals
 
     private sealed class Predator
     {
-        public bool Live, Leaving, Freshwater, Lake, Wet, LookWet;
+        public bool Live, Leaving, Wet, LookWet;
+        public WaterKind Water;
         public float Fade, X, Z, Heading, Target, WanderAt, SwayPhase, Yaw, Depth, Eased;
         public IntVec3 Cell = IntVec3.Invalid, LookCell = IntVec3.Invalid;
     }
 
     private sealed class Shoal
     {
-        // Fresh: spawned this frame, so no step to measure yet. Freshwater: over a lake or river, drawn at that queue (ticket 34).
-        // Lake: that fresh water is a lake, drawn at the lake queue (readability 02).
-        public bool Live, Leaving, Fresh, Freshwater, Lake;
+        // Fresh: spawned this frame, so no step to measure yet. Water: the sea, river or lake it swims over, drawn at that
+        // water's queue (ticket 34, readability 02).
+        public bool Live, Leaving, Fresh;
+        public WaterKind Water;
         public Shape Shape;
         public int Count, Gone;
         public float Fade;
@@ -399,8 +401,7 @@ internal sealed class FishShoals
             p.Heading = p.Target = p.Yaw = PredatorRange(0f, 360f);
             p.WanderAt = time + PredatorRange(3f, 6f);
             p.SwayPhase = PredatorRange(0f, Mathf.PI * 2f);
-            p.Freshwater = !WavesBridge.IsSea(map.terrainGrid.TerrainAt(cell));
-            p.Lake = p.Freshwater && WavesBridge.IsLake(map, cell);
+            p.Water = WaterKinds.At(map, cell);
             p.Cell = p.LookCell = IntVec3.Invalid;
             p.Eased = -1f;
             return;
@@ -508,8 +509,7 @@ internal sealed class FishShoals
             else if (!AnyWaterNear(map, pawnPos, out x, out z)) break;
             var cell = new IntVec3(Mathf.FloorToInt(x), 0, Mathf.FloorToInt(z));
             if (!WavesBridge.IsSwimmableFishingWater(map, cell)) continue;
-            s.Freshwater = !WavesBridge.IsSea(map.terrainGrid.TerrainAt(cell));
-            s.Lake = s.Freshwater && WavesBridge.IsLake(map, cell);
+            s.Water = WaterKinds.At(map, cell);
             s.Shape = ShapeOf(OdysseyFish.ShoalSpecies(map, cell, rand));
             int full = FullCounts[(int)s.Shape], least = s.Shape == Shape.Long ? 1 : 3;
             s.Count = Mathf.Clamp(least + Mathf.RoundToInt((full - least) * stock), 1, Mathf.Min(full, MaxFish));
@@ -892,9 +892,9 @@ internal sealed class FishShoals
                 at.y = y;
                 float depth = Mathf.Max(0f, s.Eased[f]);
                 // Readability ticket 02: size and alpha fade only to the water's floor; the blur keeps the real depth (ticket 27).
-                float fade = DiveRules.FadeDepth(depth, s.Freshwater);
+                float fade = DiveRules.FadeDepth(depth, s.Water.Fresh());
                 float alpha = Mathf.Lerp(ShallowAlpha, DeepAlpha, fade) * s.Fade;
-                set ??= FishSet(s.Freshwater, s.Lake);
+                set ??= FishSet(s.Water);
                 if (!DrawFish(at, s.Yaw[f], s.Shape, Mathf.Lerp(1f, DeepSize, fade), alpha, BlurLevelAt(depth),
                         s.SwayPhase + f * 1.3f, set))
                     continue;
@@ -910,9 +910,9 @@ internal sealed class FishShoals
             var at = new Vector3(p.X, y, p.Z);
             float depth = Mathf.Max(0f, p.Eased);
             // Readability 02: on lakes and rivers the same floor as the shoal fish; the sea's cap leaves the sea as it was.
-            float fade = DiveRules.FadeDepth(depth, p.Freshwater);
+            float fade = DiveRules.FadeDepth(depth, p.Water.Fresh());
             float alpha = Mathf.Lerp(PredatorShallowAlpha, PredatorDeepAlpha, fade) * p.Fade;
-            if (DrawShape(PredatorSet(p.Freshwater, p.Lake), PredatorShallowAlpha, predatorSwayMeshes, at, p.Yaw,
+            if (DrawShape(PredatorSet(p.Water), PredatorShallowAlpha, predatorSwayMeshes, at, p.Yaw,
                     PredatorSize * Mathf.Lerp(1f, DeepSize, fade), alpha, BlurLevelAt(depth), p.SwayPhase))
                 PredatorFishDrawn++;
         }
@@ -922,17 +922,17 @@ internal sealed class FishShoals
     private static float BlurLevelAt(float depth) => depth * (BlurLevels.Length - 1);
 
     // The fish and predator sets for the water, at its queue.
-    private static Material[][][] FishSet(bool freshwater, bool lake)
+    private static Material[][][] FishSet(WaterKind kind)
     {
-        int? queue = WavesBridge.ArtQueue(freshwater, lake);
+        int? queue = WavesBridge.ArtQueue(kind);
         int key = queue ?? -1;
         if (!fishSets.TryGetValue(key, out Material[][][] set)) fishSets[key] = set = BuildMaterials(queue);
         return set;
     }
 
-    private static Material[][] PredatorSet(bool freshwater, bool lake)
+    private static Material[][] PredatorSet(WaterKind kind)
     {
-        int? queue = WavesBridge.ArtQueue(freshwater, lake);
+        int? queue = WavesBridge.ArtQueue(kind);
         int key = queue ?? -1;
         if (!predatorSets.TryGetValue(key, out Material[][] set)) predatorSets[key] = set = BuildLadder(PredatorTexPath, PredatorShallowAlpha, queue);
         return set;
@@ -948,14 +948,14 @@ internal sealed class FishShoals
 
     // Readability 03: one fish drawn exactly as a shoal fish over this water (tint, depth fade, blur and queue), apart from
     // the shoals so their counts and hooks never see it: the speared fish riding with the dive shadow. Heading as DrawFish.
-    internal static bool DrawLoneFish(Vector3 at, float heading, Shape shape, float depth, bool freshwater, bool lake, float phase)
+    internal static bool DrawLoneFish(Vector3 at, float heading, Shape shape, float depth, WaterKind kind, float phase)
     {
-        FadeLookAt(depth, freshwater, out float sizeFactor, out float alpha);
-        return DrawFish(at, heading, shape, sizeFactor, alpha, BlurLevelAt(Mathf.Max(0f, depth)), phase, FishSet(freshwater, lake));
+        FadeLookAt(depth, kind.Fresh(), out float sizeFactor, out float alpha);
+        return DrawFish(at, heading, shape, sizeFactor, alpha, BlurLevelAt(Mathf.Max(0f, depth)), phase, FishSet(kind));
     }
 
     // The queue a fish draws at over this water; -1 before anything was drawn.
-    internal static int RenderQueue(bool freshwater, bool lake) => swayMeshes == null ? -1 : FishSet(freshwater, lake)[0][0][0].renderQueue;
+    internal static int RenderQueue(WaterKind kind) => swayMeshes == null ? -1 : FishSet(kind)[0][0][0].renderQueue;
 
     internal static float ShallowFishAlpha => ShallowAlpha;
 

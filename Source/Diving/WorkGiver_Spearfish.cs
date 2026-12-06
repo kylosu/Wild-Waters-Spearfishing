@@ -15,18 +15,15 @@ public class WorkGiver_Spearfish : WorkGiver_Scanner
     // they can't make changes straight back.
     public override Job NonScanJob(Pawn pawn)
     {
-        bool changed = false;
-        if (DiveKit.WorthGearingUp(pawn))
+        bool outOfReach = false;
+        Job job = DiveKit.Offer(pawn, KitTrip.Spearfish, () =>
         {
-            if (DiveKit.FetchOn && DiveKit.FetchJob(pawn) is { } fetch) return fetch;
-            if (DiveKit.WaitingToRetry(pawn, withSpear: true)) return null;
-            changed = DiveKit.ChangeIn(pawn, withSpear: true);
-        }
-        IntVec3 spot = SpearfishingUtility.FirstSpot(pawn, out bool outOfReach);
-        if (spot.IsValid) return JobMaker.MakeJob(SpearfishingDefOf.Spearfishing_Spearfish, spot);
-        if (changed) DiveKit.GiveUp(pawn, withSpear: true);
-        // Otherwise a diver with a zone and nothing else to do would stand idle with no word why (ticket 28).
-        if (outOfReach) JobFailReason.Is("Spearfishing_ZoneTooFarToDive".Translate());
-        return null;
+            IntVec3 spot = SpearfishingUtility.FirstSpot(pawn, out outOfReach);
+            return spot.IsValid ? JobMaker.MakeJob(SpearfishingDefOf.Spearfishing_Spearfish, spot) : null;
+        });
+        // Otherwise a diver with a zone and nothing else to do would stand idle with no word why (ticket 28). Said after any
+        // change back, as before; outOfReach stays false when the trip was never judged (a fetch, or waiting to retry).
+        if (job == null && outOfReach) JobFailReason.Is("Spearfishing_ZoneTooFarToDive".Translate());
+        return job;
     }
 }

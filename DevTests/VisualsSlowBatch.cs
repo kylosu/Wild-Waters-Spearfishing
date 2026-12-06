@@ -403,7 +403,8 @@ public class VisualsSlowBatch : Batch
             }
             // Where the art sits among the water layers: at sea over Waves' veil, on fresh water over Living Waters' veil.
             bool fresh = water != TerrainDefOf.WaterOceanDeep;
-            int shadowQueue = DiveVisuals.DiveShadowRenderQueue(fresh), fishQueue = DiveVisuals.FishRenderQueue(fresh);
+            WaterKind kind = fresh ? WaterKind.River : WaterKind.Sea;
+            int shadowQueue = DiveVisuals.DiveShadowRenderQueue(kind), fishQueue = DiveVisuals.FishRenderQueue(kind);
             int cover = fresh ? LivingWatersBodyQueue() : WavesVeilQueue();
             ctx.Begin($"spearfishing.visuals-shadow-every-frame-{name}").Subject(diver)
                 .Expect("dives", ">= 1").Expect("framesUnderInView", "> 0").Expect("framesWithShadow", "= framesUnderInView")

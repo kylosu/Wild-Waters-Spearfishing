@@ -16,8 +16,8 @@ namespace Spearfishing;
 // never takes it; the edge has its own one-shot for developer tests.
 public static class SoftSurfStep
 {
-    // The soft surf layers built beyond the edge too: all four. The swell reads its own field, which covers the ring (SwellField).
-    internal static readonly Type[] EdgeLayers =
+    // The four soft surf layers: all of them are built beyond the edge too, and SoftSurf rebuilds them on every map. The swell reads its own field, which covers the ring (SwellField).
+    internal static readonly Type[] Layers =
         { typeof(SectionLayer_SurfVeil), typeof(SectionLayer_SurfFoam), typeof(SectionLayer_SurfRoller), typeof(SectionLayer_Swell) };
 
     // Registers the four with Endless Horizon, in Waves' shore scope, when Endless Horizon offers it (its Waves integration is
@@ -30,7 +30,7 @@ public static class SoftSurfStep
             Log.Warning("[Spearfishing] Horizon edge: Endless Horizon offers no Waves shore scope (waves.shore), so soft surf stops at the map edge; reef and kelp still carry on past it."); // not translated
             return;
         }
-        foreach (var type in EdgeLayers)
+        foreach (var type in Layers)
             // Only while soft surf is applied, and the swell only while its own setting is on too. The swell lies only on open sea, so a strip gets one only with sea under it; the
             // surf, near sea.
             HorizonEdge.Register(type, type == typeof(SectionLayer_Swell)

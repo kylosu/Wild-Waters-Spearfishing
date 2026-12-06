@@ -11,7 +11,7 @@ public partial class MapComponent_FishStock
 {
     private ReefNursery nursery;
 
-    public ReefNursery Nursery => nursery ??= new ReefNursery(map, grown.Contains);
+    public ReefNursery Nursery => nursery ??= new ReefNursery(map, Floor.IsGrown);
 
     public bool InNursery(IntVec3 cell) => Nursery[cell];
 

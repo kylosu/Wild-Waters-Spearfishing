@@ -227,12 +227,12 @@ public static partial class WavesBridge
     // sea over Waves' veil; in a river over Living Waters' veil; in a lake over Living Waters' whole lake surface, still under
     // its ice and lilies. Each falls back to the one before it without its lookup; null without any. Only read it during
     // play, from the main thread.
-    public static int? ArtQueue(bool freshwater, bool lake)
+    public static int? ArtQueue(WaterKind kind)
     {
         int? sea = SeaArtRenderQueue;
-        if (!freshwater) return sea;
+        if (kind == WaterKind.Sea) return sea;
         int? river = FreshwaterArtRenderQueue ?? sea;
-        return lake ? LakeArtRenderQueue ?? river : river;
+        return kind == WaterKind.Lake ? LakeArtRenderQueue ?? river : river;
     }
 
     // ---- Lake water (readability 02) -------------------------------------------------------------------------------------------

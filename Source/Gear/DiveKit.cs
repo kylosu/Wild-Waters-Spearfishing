@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using RimWorld;
 using Verse;
@@ -39,6 +40,12 @@ public class DiveKitRecord : IExposable
         stowedForced.RemoveAll(t => t == null);
         worn.RemoveAll(t => t == null);
     }
+}
+
+public enum KitTrip
+{
+    Spearfish,
+    Snorkel
 }
 
 // Dive gear carried in the inventory (the user, 2026-12-01). A pawn about to set out on a sea trip puts on the dive gear they
@@ -164,6 +171,26 @@ public static class DiveKit
             }
         }
         return changed;
+    }
+
+    // The whole gearing-up sequence for a trip a giver is about to offer, so the spear flag cannot differ between its calls (a
+    // mismatched retry key was a bug). A spearfisher with a trip worth gearing up for fetches a missing piece first (a job
+    // each), then waits out a recent failure, then changes in; a snorkeler never fetches and takes no spear. The trip is
+    // judged with the gear on, and a pawn who changed for a trip the judge can't offer changes straight back. Returns the
+    // fetch job, the judge's trip job, or null. Spearfish with no trip worth gearing up for judges without changing.
+    public static Job Offer(Pawn pawn, KitTrip trip, Func<Job> judge)
+    {
+        bool withSpear = trip == KitTrip.Spearfish;
+        bool changed = false;
+        if (!withSpear || WorthGearingUp(pawn))
+        {
+            if (withSpear && FetchOn && FetchJob(pawn) is { } fetch) return fetch;
+            if (WaitingToRetry(pawn, withSpear)) return null;
+            changed = ChangeIn(pawn, withSpear);
+        }
+        Job job = judge();
+        if (job == null && changed) GiveUp(pawn, withSpear);
+        return job;
     }
 
     public static bool WaitingToRetry(Pawn pawn, bool withSpear) =>

@@ -8,7 +8,7 @@ Measured on a 300x300 coast with six divers out, the mod adds about 0.01 ms to e
 
 [img]https://raw.githubusercontent.com/kylosu/Wild-Waters-Spearfishing/main/docs/images/workshop/spearfishing-features.png[/img]
 
-[b]Mod version:[/b] 0.3.1
+[b]Mod version:[/b] 0.3.2
 [b]Game versions:[/b] RimWorld 1.6 and 1.7
 [b]Languages:[/b] English, Russian, Chinese (Simplified)
 

@@ -657,7 +657,7 @@ public class WavesOldLivingWatersBatch : WavesFailureBatch
     {
         if (!Loaded(ctx)) yield break;
         yield return Wait.Frames(30);
-        int? underwater = WavesBridge.FreshwaterUnderwaterRenderQueue, river = WavesBridge.ArtQueue(true, false), lake = WavesBridge.ArtQueue(true, true);
+        int? underwater = WavesBridge.FreshwaterUnderwaterRenderQueue, river = WavesBridge.ArtQueue(WaterKind.River), lake = WavesBridge.ArtQueue(WaterKind.Lake);
         ctx.Begin("spearfishing.old-living-waters-art-under-veil")
             .Expect("riverArtQueue", "= Living Waters' UnderwaterQueue").Expect("lakeArtQueue", "= Living Waters' UnderwaterQueue")
             .Observe("livingWatersUnderwaterQueue", underwater?.ToString() ?? "none").Observe("riverArtQueue", river?.ToString() ?? "none")

@@ -170,7 +170,7 @@ public sealed class DepthFadeLookBatch : Batch
         File.AppendAllText(Path.Combine(dir, "depth-fade-look.jsonl"), // not translated
             $"{{\"name\": \"{name}\", \"tick\": {Find.TickManager.TicksGame}, \"swimDepth\": {F(depth)}, " +
             $"\"lakeShadowQueue\": {DiveVisuals.LakeDiveShadowRenderQueue()}, \"lakeFishQueue\": {DiveVisuals.LakeFishRenderQueue()}, " +
-            $"\"riverShadowQueue\": {DiveVisuals.DiveShadowRenderQueue(true)}, \"cameraSize\": {F(Find.CameraDriver.RootSize)}, " +
+            $"\"riverShadowQueue\": {DiveVisuals.DiveShadowRenderQueue(WaterKind.River)}, \"cameraSize\": {F(Find.CameraDriver.RootSize)}, " +
             $"\"bottomSize\": {F(DiveVisuals.DiveShadowBottomSizeOf(diver))}, \"blurLevel\": {F(DiveVisuals.DiveShadowBlurOf(diver))}, " +
             $"\"diveShadowDraws\": {DiveVisuals.DiveShadowsDrawn - shadows}, \"fishDraws\": {DiveVisuals.ShadowsDrawn - fish}}}\n");
         string path = Path.Combine(dir, name + ".png");

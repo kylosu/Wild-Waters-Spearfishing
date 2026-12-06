@@ -133,7 +133,7 @@ public sealed class CatchLookBatch : Batch
                 string F(double d) => d.ToString("0.000", CultureInfo.InvariantCulture);
                 File.AppendAllText(Path.Combine(dir, "catch-look.jsonl"), // not translated
                     $"{{\"water\": \"{name}\", \"set\": {F(set)}, \"catch\": {(got ? F(caught) : "null")}, \"up\": {F(up)}, \"end\": {F(end)}, " +
-                    $"\"ridingFishDraws\": {rideDraws}, \"fishFlashDraws\": {flashDraws}, \"rideQueue\": {DiveVisuals.RideFishRenderQueue(true, name == "lake")}}}\n");
+                    $"\"ridingFishDraws\": {rideDraws}, \"fishFlashDraws\": {flashDraws}, \"rideQueue\": {DiveVisuals.RideFishRenderQueue(name == "lake" ? WaterKind.Lake : WaterKind.River)}}}\n");
                 filmed[name] = got && rideDraws > 0 && flashDraws > 0
                     ? $"catch at +{F(caught - set)} s, up at +{F(up - set)} s, ride draws {rideDraws}, flash draws {flashDraws}" // not translated
                     : null;

@@ -117,8 +117,7 @@ public class SectionLayer_Swell : SectionLayer
     private static void Build(WavesBridge.SurfField field, CellRect rect, float[] alpha, Vector3[] uvs, LayerSubMesh mesh)
     {
         int w = rect.Width + 1, h = rect.Height + 1;
-        var index = new int[w * h];
-        for (int k = 0; k < index.Length; k++) index[k] = -1;
+        var index = SurfGrid.NewWeld(w, h);
         float altitude = AltitudeLayer.TerrainScatter.AltitudeFor() + 0.004f;
         int Vertex(int i, int j)
         {
@@ -131,17 +130,13 @@ public class SectionLayer_Swell : SectionLayer
             mesh.uvs.Add(uvs[at]);
             return index[at];
         }
-        for (int j = 0; j < h - 1; j++)
-            for (int i = 0; i < w - 1; i++)
-            {
-                int at = j * w + i;
-                if (alpha[at] <= 0f && alpha[at + 1] <= 0f && alpha[at + w] <= 0f && alpha[at + w + 1] <= 0f) continue;
-                int x = rect.minX + i, z = rect.minZ + j;
-                if (field.Covered(x, z) || !field.HasRow(z)) continue;
-                int a = Vertex(i, j), b = Vertex(i, j + 1), c = Vertex(i + 1, j + 1), d = Vertex(i + 1, j);
-                mesh.tris.Add(a); mesh.tris.Add(b); mesh.tris.Add(c);
-                mesh.tris.Add(a); mesh.tris.Add(c); mesh.tris.Add(d);
-            }
+        var quads = new SurfGrid.Quads(alpha, null, w, h);
+        while (quads.Next(out int i, out int j))
+        {
+            if (field.Covered(rect.minX + i, rect.minZ + j) || !field.HasRow(rect.minZ + j)) continue;
+            // Arguments evaluate left to right, so the corners are welded in the same order as before.
+            SurfGrid.Triangles(Vertex(i, j), Vertex(i, j + 1), Vertex(i + 1, j + 1), Vertex(i + 1, j), mesh.tris);
+        }
     }
 
     public override void DrawLayer()

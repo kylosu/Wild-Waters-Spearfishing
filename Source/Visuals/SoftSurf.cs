@@ -17,9 +17,6 @@ namespace Spearfishing;
 // menu. Waves' material setup only runs during play, so nothing is applied outside it.
 public static class SoftSurf
 {
-    private static readonly Type[] Layers =
-        { typeof(SectionLayer_SurfVeil), typeof(SectionLayer_SurfFoam), typeof(SectionLayer_SurfRoller), typeof(SectionLayer_Swell) };
-
     // The debug action's choice for this session, which wins over the saved setting until the setting is changed; null
     // follows the setting.
     private static bool? sessionOverride;
@@ -160,7 +157,7 @@ public static class SoftSurf
         if (!Applied) SwellField.Clear();
         foreach (var map in Find.Maps)
         {
-            foreach (var layer in Layers)
+            foreach (var layer in SoftSurfStep.Layers)
                 map.mapDrawer.RegenerateLayerNow(layer);
             HorizonBridge.RequestRefresh(map);
         }

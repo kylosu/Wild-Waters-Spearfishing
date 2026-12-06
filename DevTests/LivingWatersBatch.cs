@@ -196,7 +196,7 @@ public class LivingWatersBatch : Batch
             int ice = LivingWatersQueue(false, "IceBody", "IceFlow", "IceCracks", "Snow"); // not translated
             int shadowQueue = DiveVisuals.LakeDiveShadowRenderQueue(), fishQueue = DiveVisuals.LakeFishRenderQueue();
             // Readability 03: the speared fish riding with the dive shadow goes there too.
-            int rideQueue = DiveVisuals.RideFishRenderQueue(freshwater: true, lake: true);
+            int rideQueue = DiveVisuals.RideFishRenderQueue(WaterKind.Lake);
             // Lake art goes where Living Waters draws its lake surface: its still water, shallow as well as deep, and not a
             // river or the sea. Three land cells far from the lake are painted for a moment and put back.
             var probes = new[] { TerrainDefOf.WaterShallow, TerrainDefOf.WaterMovingChestDeep, TerrainDefOf.WaterOceanDeep }
@@ -211,7 +211,7 @@ public class LivingWatersBatch : Batch
                 .Expect("lakeShadowQueue", "> surface, < ice").Expect("lakeFishQueue", "> surface, < ice").Expect("lakeRidingFishQueue", "> surface, < ice")
                 .Expect("waterDeepIsLake", true).Expect("waterShallowIsLake", true).Expect("riverIsLake", false).Expect("seaIsLake", false)
                 .Observe("lakeShadowQueue", shadowQueue).Observe("lakeFishQueue", fishQueue)
-                .Observe("riverShadowQueue", DiveVisuals.DiveShadowRenderQueue(true)).Observe("livingWatersSurfaceTop", surface)
+                .Observe("riverShadowQueue", DiveVisuals.DiveShadowRenderQueue(WaterKind.River)).Observe("livingWatersSurfaceTop", surface)
                 .Observe("livingWatersIceBottom", ice).Observe("lakeRidingFishQueue", rideQueue)
                 .Observe("waterDeepIsLake", deepIsLake).Observe("waterShallowIsLake", isLake[0]).Observe("riverIsLake", isLake[1]).Observe("seaIsLake", isLake[2])
                 .Check(surface > 0 && ice > 0 && shadowQueue > surface && shadowQueue < ice && fishQueue > surface && fishQueue < ice &&
