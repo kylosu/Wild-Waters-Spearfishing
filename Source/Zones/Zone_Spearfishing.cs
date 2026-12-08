@@ -180,10 +180,13 @@ public class Zone_Spearfishing : Zone
         if (FishStockManagement.On) text += PredatorThreat.InspectLine(Map, Stock.Body);
         bool management = FishStockManagement.On;
         if (management && FishCapacity > 0f) text += "\n" + "Spearfishing_ZoneFishDownLimit".Translate(fishDownLimit.ToStringPercent());
-        if (FishCapacity > 0f && !WorthADive)
-            text += "\n" + (management ? "Spearfishing_ZoneBelowFishDownLimit".Translate() : "Spearfishing_ZoneNotWorthADive".Translate());
+        if (FishCapacity > 0f && !WorthADive) text += "\n" + NotWorthADiveText;
         return text;
     }
+
+    // Why divers leave the zone alone while it is not worth a dive.
+    public string NotWorthADiveText =>
+        FishStockManagement.On ? "Spearfishing_ZoneBelowFishDownLimit".Translate() : "Spearfishing_ZoneNotWorthADive".Translate();
 
     public override void ExposeData()
     {

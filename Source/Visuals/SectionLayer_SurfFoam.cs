@@ -22,6 +22,9 @@ public class SectionLayer_SurfFoam : SectionLayer
     private const int FoamFrames = 96;
     // Waves' roller strength from which its foam shows in full.
     private const float RollerForFullFoam = 0.5f;
+    // How much of the material's alpha a typical spot of foam keeps after its texture and its fade in the wave cycle: Waves'
+    // lace reads about half opaque. The crossfade's weights are evened out for this strength.
+    private const float TypicalFoamCoverage = 0.5f;
 
     private sealed class Part
     {
@@ -160,10 +163,16 @@ public class SectionLayer_SurfFoam : SectionLayer
         frame = Mathf.FloorToInt(at) % FoamFrames;
         nextFrame = (frame + 1) % FoamFrames;
         float t = at - Mathf.Floor(at);
-        Weigh(leaving, foam, 1f - t);
-        Weigh(leavingTurned, foamTurned, 1f - t);
-        Weigh(entering, foam, t);
-        Weigh(enteringTurned, foamTurned, t);
+        // Two blended copies at 1 - t and t do not add up: halfway through each step the foam was a tenth fainter, a pulse
+        // every 0.6 s that players saw as flicker. As with the dive shadow's blur levels, the leaving copy takes its share and
+        // the entering one tops it up to one copy's strength, (1 - leave a)(1 - enter a) = 1 - a, for a typical spot of foam;
+        // the two passes square both sides, so that holds for them too.
+        float a = Mathf.Clamp01(foam.color.a * TypicalFoamCoverage);
+        float leave = 1f - t, enter = t / (1f - a * leave);
+        Weigh(leaving, foam, leave);
+        Weigh(leavingTurned, foamTurned, leave);
+        Weigh(entering, foam, enter);
+        Weigh(enteringTurned, foamTurned, enter);
     }
 
     private static void Weigh(Material copy, Material foam, float weight)

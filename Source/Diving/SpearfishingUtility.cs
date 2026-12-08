@@ -104,6 +104,19 @@ public static class SpearfishingUtility
         return best;
     }
 
+    // The first dive spot of a trip the player ordered into this zone (FloatMenuOptionProvider_Spearfish): the clicked cell
+    // when the pawn can swim to it, dive there and swim home, else the zone's affordable spot. IntVec3.Invalid when the pawn
+    // can't start a trip or no spot fits; tooFar as in FirstSpot. The zone's fish stock is left to the caller, so it can say why.
+    public static IntVec3 OrderedSpot(Pawn pawn, Zone_Spearfishing zone, IntVec3 clicked, out bool tooFar)
+    {
+        tooFar = false;
+        if (!CanStartTrip(pawn)) return IntVec3.Invalid;
+        if (zone.ContainsCell(clicked) && WavesBridge.IsSwimmableFishingWater(pawn.Map, clicked) && CanSwimTo(pawn, clicked) &&
+            DiveSafety.FitToSetOut(pawn, clicked, ShortestDiveCycleTicks(pawn)))
+            return clicked;
+        return AffordableSpot(pawn, zone, out tooFar);
+    }
+
     // A spot in the zone the pawn can reach, make the shortest dive at and swim home from (ticket 28): the first
     // sampled spot that fits, or else the edge cell nearest the shore. Rest and warmth only limit how far from shore a spot
     // may be, so if that edge cell doesn't fit no cell does: tooFar is set and the dearer sampling is skipped.

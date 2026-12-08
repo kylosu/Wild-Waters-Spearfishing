@@ -8,7 +8,7 @@ Measured on a 300x300 coast with six divers out, the mod adds about 0.01 ms to e
 
 [img]https://raw.githubusercontent.com/kylosu/Wild-Waters-Spearfishing/main/docs/images/workshop/spearfishing-features.png[/img]
 
-[b]Mod version:[/b] 0.3.2
+[b]Mod version:[/b] 0.3.3
 [b]Game versions:[/b] RimWorld 1.6 and 1.7
 [b]Languages:[/b] English, Russian, Chinese (Simplified)
 
@@ -22,7 +22,7 @@ Measured on a 300x300 coast with six divers out, the mod adds about 0.01 ms to e
 
 [h2]Diving[/h2]
 [img]https://raw.githubusercontent.com/kylosu/Wild-Waters-Spearfishing/main/docs/images/workshop/spearfishing-dive.gif[/img]
-Spearfishing is its own work type. Spear dives use Melee and speargun dives use Shooting. A Melee 10 diver with a starting spear lands about 15 fish in 8 hours of trips, and about 45 with the best gear. Divers head home when the stringer is full, the water is fished down, or rest or warmth runs low.
+Spearfishing is its own work type. Spear dives use Melee and speargun dives use Shooting. A Melee 10 diver with a starting spear lands about 15 fish in 8 hours of trips, and about 45 with the best gear. Divers head home when the stringer is full, the water is fished down, or rest or warmth runs low. To send a colonist right away, select them and right-click a spearfishing zone.
 
 Over deep ocean, a shark may take a diver's catch, 1% a trip by default. A diver with a speargun may drive it off. In their recreation time, colonists snorkel near shore with no gear, zone or research.
 

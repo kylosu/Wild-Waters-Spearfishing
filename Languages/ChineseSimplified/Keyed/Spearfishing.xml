@@ -100,4 +100,8 @@
 	<Spearfishing_FrameGrowsInto>正在长成{0}</Spearfishing_FrameGrowsInto>
 	<Spearfishing_FrameSwitchTo>培育{0}</Spearfishing_FrameSwitchTo>
 	<Spearfishing_FrameSwitchToDesc>更改此启动架将长成的东西。所有选中的启动架会一起更改。海带会采用本地图的颜色。已建成的启动架无法切换。</Spearfishing_FrameSwitchToDesc>
+	<Spearfishing_OrderNoSpear>没有鱼叉或鱼枪</Spearfishing_OrderNoSpear>
+	<Spearfishing_OrderTooTired>太累了，游不出去</Spearfishing_OrderTooTired>
+	<Spearfishing_OrderTooCold>水太冷</Spearfishing_OrderTooCold>
+	<Spearfishing_OrderUnwilling>意识形态禁止杀鱼</Spearfishing_OrderUnwilling>
 </LanguageData>

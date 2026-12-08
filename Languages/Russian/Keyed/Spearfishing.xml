@@ -100,4 +100,8 @@
 	<Spearfishing_FrameGrowsInto>Превращается в: {0}</Spearfishing_FrameGrowsInto>
 	<Spearfishing_FrameSwitchTo>Вырастить: {0}</Spearfishing_FrameSwitchTo>
 	<Spearfishing_FrameSwitchToDesc>Изменить, во что превратится эта закладка. Меняются все выбранные закладки сразу. Ламинария принимает цвет этой карты. Построенную закладку переключить нельзя.</Spearfishing_FrameSwitchToDesc>
+	<Spearfishing_OrderNoSpear>нет гарпуна или подводного ружья</Spearfishing_OrderNoSpear>
+	<Spearfishing_OrderTooTired>слишком устал, чтобы плыть</Spearfishing_OrderTooTired>
+	<Spearfishing_OrderTooCold>вода слишком холодная</Spearfishing_OrderTooCold>
+	<Spearfishing_OrderUnwilling>идеология запрещает убивать рыбу</Spearfishing_OrderUnwilling>
 </LanguageData>

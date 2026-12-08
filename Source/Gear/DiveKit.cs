@@ -85,6 +85,18 @@ public static class DiveKit
 
     public static bool SpearAtHand(Pawn pawn) => SpearfishingUtility.Spear(pawn) != null || PackedSpear(pawn) != null;
 
+    // Whether ChangeIn might change what the pawn wears or holds for a spearfishing trip: dive gear or a needed spear in the
+    // inventory. Errs towards true (gear blocked by what is worn still counts), so a caller that can't change the pawn yet
+    // defers judging warmth and reach to when it can.
+    public static bool CarriesKit(Pawn pawn)
+    {
+        ThingOwner<Thing> held = pawn.inventory?.innerContainer;
+        if (held == null) return false;
+        for (int i = 0; i < held.Count; i++)
+            if (held[i] is Apparel gear && IsDiveGear(gear.def)) return true;
+        return SpearfishingUtility.Spear(pawn) == null && PackedSpear(pawn) != null;
+    }
+
     // Whether a trip is likely enough to change or fetch gear for: a zone worth a dive and a pawn willing to fish. Rest and
     // the cold are left out, since gear changes both.
     public static bool WorthGearingUp(Pawn pawn)

@@ -2,6 +2,18 @@
 
 <!-- Agent read route: read only the newest relevant release; locate older versions by searching `^## ` headings. -->
 
+## 2026-12-08
+
+Version 0.3.3.
+
+### Added
+
+- Right-clicking a spearfishing zone with a colonist selected offers "Prioritize spearfishing", which sends them on a trip into that zone, starting at the clicked spot when they can reach it. The colonist changes into dive gear they carry. If they can't go, the option is greyed out with the reason: not assigned to spearfishing, no spear, too tired, water too cold, zone too far from shore, too few fish, or an ideoligion that forbids killing fish.
+
+### Fixed
+
+- Fixed soft surf's foam pulsing faintly about twice a second.
+
 ## 2026-12-06
 
 Version 0.3.2.
