@@ -21,7 +21,7 @@ namespace Spearfishing.DevTests;
 // cells as the best-stocked picks, which no diver could afford, so the diver idled). The outbound waits hold Rest full. The quickstart colonists are removed.
 // Waves' developer test temperature pins the sea at 20 C during the Rest and drafting cases, so cold is not an exit there, and
 // sets it cold for the cold cases; it is always cleared again.
-public class ExitsBatch : Batch
+public class ExitsBatch : Batch, INeedsWaves
 {
     private const int Width = 36, Height = 9, Land = 4, ZoneFrom = 22, ZoneTo = 25;
     private const float WarmSea = 20f;

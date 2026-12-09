@@ -11,8 +11,10 @@ public static class DiveSafety
     public enum Exit { None, Tired, Cold }
 
     // Ticks the pawn takes to swim one cell of deep water at their current speed: their own ticks per move (which carries
-    // swim speed while they are in the sea) plus the deep-water cost Waves gives this pawn.
-    public static float TicksPerSwimCell(Pawn pawn) => pawn.TicksPerMoveCardinal + WavesBridge.DeepWaterMoveCostFor(pawn);
+    // swim speed while they are in the sea) plus the deep-water cost Waves gives this pawn, and never faster than the calm
+    // surface pace a sea trip keeps to (water-feel ticket 01, Patch_SwimPace).
+    public static float TicksPerSwimCell(Pawn pawn) =>
+        UnityEngine.Mathf.Max(pawn.TicksPerMoveCardinal + WavesBridge.DeepWaterMoveCostFor(pawn), DiveRules.SurfaceTicksPerCellMin);
 
     public static float TicksToShore(Pawn pawn, IntVec3 shore) =>
         DiveRules.TicksToShore(pawn.Position.DistanceTo(shore), TicksPerSwimCell(pawn));

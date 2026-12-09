@@ -23,7 +23,7 @@ namespace Spearfishing.DevTests;
 // Mechanical setup as in TripBatch: a strip of WaterOceanDeep beside land, zoned whole; the quickstart colonists removed;
 // the diver kept rested. Windows that need frames drawn run at 3x, and at game pace (1x) when the run is recorded so a clip
 // shows the game as played (ticket 36, GamePace).
-public class VisualsBatch : Batch
+public class VisualsBatch : Batch, INeedsWaves
 {
     private const int Land = 4, Width = 16, Height = 10;
     private const int TripTicks = 30000;
@@ -110,7 +110,7 @@ public class VisualsBatch : Batch
 
         if (!Kit.Require(ctx, "spearfishing.visuals-idle-no-work",
                 (zone != null && zone.Cells.Count == sea.Count, "the spearfishing zone covers the sea strip"),
-                (WavesBridge.SwimmingOn, "Waves swimming is on"),
+                (WavesBridge.WavesSwimming, "Waves swimming is on"),
                 (DiveVisuals.On, "the dive visuals setting is on")))
         {
             Kit.SkipRemaining(ctx, this, "the visuals setup failed", CoverageReasons.Blocked);
@@ -204,6 +204,10 @@ public class VisualsBatch : Batch
             if (driver.CatchRolls > lastRolls) rolls += driver.CatchRolls - lastRolls;
             lastRolls = driver.CatchRolls;
         }
+        // Waves-optional ticket 05: the stills to compare with the shallow-water mode's (spearfishing-waves-no-swimming-setting).
+        var diveStills = new List<string>();
+        if (firstTrip && ctx.Selected("spearfishing.visuals-diver-hidden-under-water"))
+            foreach (var w in DiveStills.Take(diver, "dive-waves-swimming", diveStills, Kit.All(Kit.KeepRested(diver), Watch))) yield return w;
         // The wade in and the swim out with frames drawn, so a recording shows the swimmer switch looks on the way (ticket 33).
         // Not for the clip alone: the face-down heading, eased by the frame, and the face-down draws while wading are sampled on
         // frames, and a fast wait moves the pawn over a cell a frame, where the heading stops easing.
@@ -376,6 +380,7 @@ public class VisualsBatch : Batch
             .Observe("ticksSubmergedButShown", submergedShown).Observe("ticksOnTripNotSubmerged", surfaceTicks)
             .Observe("ticksAtSurfaceButHidden", surfaceHidden).Observe("hiddenAfterTrip", DiveVisuals.Hides(diver))
             .Evidence("Hidden is the answer the pawn draw prefix uses to skip every draw phase of the pawn.")
+            .Observe("stills", diveStills.Count)
             .Check(!trip.TimedOut && dives >= 1 && submergedTicks > 0 && submergedShown == 0 && surfaceTicks > 0 && surfaceHidden == 0 && !DiveVisuals.Hides(diver),
                 "the diver was shown under the water or hidden at the surface");
 

@@ -2,7 +2,8 @@
 <Defs>
   <!-- Swim speed starts at a neutral 100%, and gear raises it through ordinary equippedStatOffsets, so other mods can add
        their own offsets or factors. It reaches Move Speed through StatPart_SwimSpeed (ADR 0005). Endurance and warmth in the
-       water are Waves' own stats, Waves_SwimStamina and Waves_WaterInsulation (ADR 0011). -->
+       water are Waves' own stats, Waves_SwimStamina and Waves_WaterInsulation, which Patches/Waves_GearStats.xml adds to the
+       gear only when Waves is loaded (ADR 0011). Without Waves, fins keep swim speed and wetsuits are ordinary apparel. -->
   <StatDef>
     <defName>Spearfishing_SwimSpeed</defName>
     <label>swim speed</label>

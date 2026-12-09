@@ -50,7 +50,7 @@ public partial class MapComponent_FishStock
     {
         if (!start.InBounds(map)) return 0;
         int size = Rand.RangeInclusive(UrchinBarren.MinPatch, UrchinBarren.MaxPatch);
-        List<int> patch = UrchinBarren.PickPatch(map.cellIndices.CellToIndex(start), size, map.Size.x, map.Size.z, IsReefOrKelp,
+        List<int> patch = UrchinBarren.PickPatch(map.cellIndices.CellToIndex(start), size, map.Size.x, map.Size.z, CanGraze,
             count => Rand.Range(0, count));
         foreach (int index in patch) Graze(index);
         return patch.Count;
@@ -74,6 +74,9 @@ public partial class MapComponent_FishStock
         return true;
     }
 
+    // Reef or kelp that colonists can reach: an outbreak's patch and its spread stay where a diver can cull, or it would never end.
+    private bool CanGraze(int index) => IsReefOrKelp(index) && WavesBridge.ColonistsCanEnter(map, map.cellIndices.IndexToCell(index));
+
     // A cell whose mark shows: ocean terrain, not under landfill, a bridge or a floor.
     private bool Shows(int index) => MarkAt(index) != FloorMark.Bare;
 
@@ -89,7 +92,7 @@ public partial class MapComponent_FishStock
     public int AdvanceUrchins(int hours)
     {
         if (urchins.IsEmpty) return 0;
-        return urchins.Advance(hours, map.Size.x, map.Size.z, Shows, IsReefOrKelp, count => Rand.Range(0, count), GrazeChanged, Regrown);
+        return urchins.Advance(hours, map.Size.x, map.Size.z, Shows, CanGraze, count => Rand.Range(0, count), GrazeChanged, Regrown);
     }
 
     private bool Graze(int index)

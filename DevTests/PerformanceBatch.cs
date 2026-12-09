@@ -112,7 +112,9 @@ public class PerformanceBatch : Batch
         var timed = new List<(MethodBase method, bool frame)>();
         var owned = Harmony.GetAllPatchedMethods().ToList()
             .SelectMany(m => Harmony.GetPatchInfo(m) is { } info ? info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers) : Enumerable.Empty<Patch>())
-            .Where(p => p.owner == SpearfishingMod.HarmonyId).Select(p => p.PatchMethod).Distinct().ToList();
+            .Where(p => p.owner == SpearfishingMod.HarmonyId).Select(p => p.PatchMethod)
+            // The dive-only patches are attached only while a trip runs (SeaTripHooks), so they may be off now: time them anyway.
+            .Concat(SeaTripHooks.PatchMethods).Distinct().ToList();
         foreach (var m in owned) timed.Add((m, m.DeclaringType?.Namespace == "Spearfishing" && m.DeclaringType.Name.StartsWith("Patch_", StringComparison.Ordinal))); // not translated
         void Add(Type type, string name, bool frame = false)
         {

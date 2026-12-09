@@ -87,7 +87,7 @@ public class CatchRateBatch : Batch
                   $"pinned every tick; the difficulty's fishing yield factor is {yieldFactor:0.00}");
         if (!Kit.Require(ctx, id,
                 (zone != null && zone.Cells.Count >= 400, "the spearfishing zone holds at least 400 cells of the strip"),
-                (WavesBridge.SwimmingOn, "Waves swimming is on"),
+                (WavesBridge.WavesSwimming, "Waves swimming is on"),
                 (divers.All(d => d.CanReach(zone.Cells.Last(), Verse.AI.PathEndMode.OnCell, Danger.Some)), "every diver can swim to the far side of the zone")))
             yield break;
 

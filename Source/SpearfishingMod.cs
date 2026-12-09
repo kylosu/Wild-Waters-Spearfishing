@@ -25,6 +25,8 @@ public class SpearfishingMod : Mod
         ZoneSaveSplit.Initialize(harmony);
         JobSaveSplit.Initialize(harmony, content.PackageId);
         harmony.PatchAll(typeof(SpearfishingMod).Assembly);
+        SeaTripHooks.Initialize(harmony);
+        NoMoreWaterwalkingCompat.Initialize(harmony);
     }
 
     public override string SettingsCategory() => Content.Name;

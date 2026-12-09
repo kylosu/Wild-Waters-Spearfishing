@@ -6,7 +6,7 @@ namespace Spearfishing;
 
 // How deep each fishing water cell reads, from 0 (shallowest) to 1 (deepest), for the visuals (ticket 22) and the fish
 // (ticket 23). It is a look, not a sounding: the distance to the nearest land blended with the terrain, so a deep-ocean
-// cell far out is deepest, shallow ocean stays in the shallow half, and the chest-deep river is the shallow end.
+// cell far out is deepest, shallow ocean stays in the shallow half, and river and shallow lake water are the shallow end.
 // Built from the terrain alone, on the first question after a terrain change, never per frame, and never saved.
 public sealed class SwimDepthGrid
 {
@@ -15,6 +15,9 @@ public sealed class SwimDepthGrid
 
     private readonly Map map;
     private float[] depth;
+    // Steps (8-connected) to the nearest cell that is not fishing water: 0 off fishing water, 1 for water touching it, and
+    // int.MaxValue on a map with no such cell. Water-feel ticket 01 keeps dives and fish off the shore with it.
+    private int[] steps;
     private bool dirty = true;
 
     public SwimDepthGrid(Map map) => this.map = map;
@@ -24,12 +27,20 @@ public sealed class SwimDepthGrid
 
     public void Notify_TerrainChanged() => dirty = true;
 
-    // 0 to 1 on fishing water, below zero elsewhere (land, ice, shallow fresh water, out of bounds).
+    // 0 to 1 on fishing water, below zero elsewhere (land, ice, marsh, out of bounds).
     public float DepthAt(IntVec3 cell)
     {
         if (!cell.InBounds(map)) return -1f;
         if (dirty) Build();
         return depth[map.cellIndices.CellToIndex(cell)];
+    }
+
+    // Steps from the nearest cell that is not fishing water (the shore, for open water); 0 off fishing water and out of bounds.
+    public int ShoreStepsAt(IntVec3 cell)
+    {
+        if (!cell.InBounds(map)) return 0;
+        if (dirty) Build();
+        return steps[map.cellIndices.CellToIndex(cell)];
     }
 
     // Distance in steps (8-connected) from every cell that is not fishing water, then the terrain's blend. The map edge is
@@ -42,7 +53,7 @@ public sealed class SwimDepthGrid
         TerrainGrid terrain = map.terrainGrid;
         int count = indices.NumGridCells, sizeX = map.Size.x, sizeZ = map.Size.z;
         depth ??= new float[count];
-        var steps = new int[count];
+        if (steps == null || steps.Length != count) steps = new int[count];
         var queue = new Queue<int>();
         for (int i = 0; i < count; i++)
         {
@@ -83,7 +94,8 @@ public sealed class SwimDepthGrid
 
     private static float Blend(TerrainDef def, float ramp)
     {
-        if (def == TerrainDefOf.WaterMovingChestDeep) return 0f;
+        // The river and the shallow lake are the shallowest band (waves-optional ticket 01).
+        if (def == TerrainDefOf.WaterMovingChestDeep || def == TerrainDefOf.WaterShallow || def == TerrainDefOf.WaterMovingShallow) return 0f;
         if (def == TerrainDefOf.WaterOceanShallow) return UnityEngine.Mathf.Lerp(0f, 0.5f, ramp);
         // Deep ocean and the deep lake.
         return UnityEngine.Mathf.Lerp(0.3f, 1f, ramp);

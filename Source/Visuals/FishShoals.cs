@@ -76,7 +76,7 @@ internal sealed class FishShoals
     private const float FadeSeconds = 1f, RespawnSeconds = 1f, RecheckSeconds = 2f;
     // Cruising: cells per second, the wander turn and how often it changes, and the pull back to a pawn out past it.
     private const float CruiseSpeed = 0.6f, WanderTurn = 60f, PullDistance = 5f;
-    private const float TurnSpeed = 120f, FastTurnSpeed = 360f, LookAhead = 1.5f;
+    private const float TurnSpeed = 120f, FastTurnSpeed = 360f;
     // A spearfisher scatters a shoal, which then regroups and cruises on.
     private const float ScatterRange = 2.2f, ScatterSeconds = 1.5f, ScatterSpeed = 3f, ScatterSpread = 1.8f, RegroupSeconds = 1.5f;
     // A snorkeler is circled by shoals within CircleRange, each at its own radius.
@@ -110,6 +110,69 @@ internal sealed class FishShoals
     private static readonly Color Tint = new(0.03f, 0.08f, 0.10f);
     private static readonly float[] LookTurns = { 0f, 45f, -45f, 90f, -90f, 135f, -135f, 180f };
 
+    // Water-feel ticket 01: fish are steered off the shore by a soft boundary (DiveRules.FishShoreSteps), and after a hard
+    // turn off the real shore they hold that heading this long.
+    private const float ShoreHoldSeconds = 1.5f;
+
+    // Open: past the soft boundary, where fish spawn and are not steered away. Water: the hard limit, any swimmable fishing
+    // water, which a fish never leaves.
+    private static bool Open(Map map, IntVec3 c) => MapComponent_FishStock.OpenWaterForFish(map, c);
+    private static bool Water(Map map, IntVec3 c) => WavesBridge.IsSwimmableFishingWater(map, c);
+
+    // The soft boundary: a fish nearing DiveRules.FishShoreStepsFor steps of the shore is steered back out. Not a wall: the
+    // pull starts as far again out from the boundary (twice its steps from shore) and grows as the fish nears the shore, so
+    // a fish heading in bends away in an arc. ShorePull is how hard it grows: a fish heading straight in stops gaining on
+    // the shore half way to the boundary and is turned back out by it, before the cells touching land. HardLookAhead is
+    // the shorter look for the real shore, the backstop that rarely fires once the pull is working.
+    private const float ShorePull = 1f, HardLookAhead = 1f;
+
+    // The heading to steer on: the wanted one, bent away from the shore by the pull. The pull is the smooth (bilinear)
+    // gradient of the shore steps, capped where the pull starts, times how far inside that the point sits, so it fades
+    // to nothing where the pull starts and to nothing along a ridge of deepest water.
+    private static float SoftShoreHeading(Map map, float x, float z, float wanted)
+    {
+        var at = new IntVec3(Mathf.FloorToInt(x), 0, Mathf.FloorToInt(z));
+        int pullFrom = 2 * DiveRules.FishShoreStepsFor(SpearfishingUtility.IsRiver(at.GetTerrain(map)));
+        float px = x - 0.5f, pz = z - 0.5f;
+        int ix = Mathf.FloorToInt(px), iz = Mathf.FloorToInt(pz);
+        float tx = px - ix, tz = pz - iz;
+        float f00 = SoftSteps(map, ix, iz, pullFrom), f10 = SoftSteps(map, ix + 1, iz, pullFrom);
+        float f01 = SoftSteps(map, ix, iz + 1, pullFrom), f11 = SoftSteps(map, ix + 1, iz + 1, pullFrom);
+        float f = Mathf.Lerp(Mathf.Lerp(f00, f10, tx), Mathf.Lerp(f01, f11, tx), tz);
+        float deficit = pullFrom - f;
+        if (deficit <= 0.001f) return wanted;
+        float gx = (f10 - f00) * (1f - tz) + (f11 - f01) * tz, gz = (f01 - f00) * (1f - tx) + (f11 - f10) * tx;
+        float rad = wanted * Mathf.Deg2Rad;
+        float vx = Mathf.Cos(rad) + gx * deficit * ShorePull, vz = Mathf.Sin(rad) + gz * deficit * ShorePull;
+        // Head-on and exactly balanced: no heading to speak of, so keep the wanted one.
+        return vx * vx + vz * vz < 0.0025f ? wanted : Mathf.Atan2(vz, vx) * Mathf.Rad2Deg;
+    }
+
+    // Shore steps of a cell capped at the boundary; off the map counts as clear of the shore (the edge is no beach).
+    private static float SoftSteps(Map map, int x, int z, int soft)
+    {
+        var c = new IntVec3(x, 0, z);
+        return c.InBounds(map) ? Mathf.Min(MapComponent_FishStock.ShoreStepsAt(map, c), soft) : soft;
+    }
+
+    // With no open water ahead on any heading: the heading toward the neighbouring cell furthest from shore, or the
+    // current one if none is further than here.
+    private static float TowardDeeper(Map map, float x, float z, float current)
+    {
+        var here = new IntVec3(Mathf.FloorToInt(x), 0, Mathf.FloorToInt(z));
+        int best = MapComponent_FishStock.ShoreStepsAt(map, here);
+        float heading = current;
+        for (int i = 0; i < 8; i++)
+        {
+            IntVec3 n = here + GenAdj.AdjacentCells[i];
+            int steps = WavesBridge.IsSwimmableFishingWater(map, n) ? MapComponent_FishStock.ShoreStepsAt(map, n) : 0;
+            if (steps <= best) continue;
+            best = steps;
+            heading = Mathf.Atan2(GenAdj.AdjacentCells[i].z, GenAdj.AdjacentCells[i].x) * Mathf.Rad2Deg;
+        }
+        return heading;
+    }
+
     private enum State
     {
         Cruise,
@@ -122,7 +185,7 @@ internal sealed class FishShoals
     {
         public bool Live, Leaving, Wet, LookWet;
         public WaterKind Water;
-        public float Fade, X, Z, Heading, Target, WanderAt, SwayPhase, Yaw, Depth, Eased;
+        public float Fade, X, Z, Heading, Target, WanderAt, SwayPhase, Yaw, Depth, Eased, ShoreHoldUntil;
         public IntVec3 Cell = IntVec3.Invalid, LookCell = IntVec3.Invalid;
     }
 
@@ -141,6 +204,10 @@ internal sealed class FishShoals
         // Its place among the swimmer's shoals when it spawned, which sets its circling radius.
         public int CircleIndex;
         public float StateEnds, Spread = 1f, SwayPhase, ScatterFrom, CircleDir, CircleAngle;
+        // Water-feel ticket 01: until then the shoal keeps the heading it turned onto to get off the shore, and no pull back
+        // to its swimmer, circling or wander turns it back into the beach.
+        public float ShoreHoldUntil;
+        public bool SoftBent;
         public IntVec3 LookCell = IntVec3.Invalid;
         public bool LookWet;
         // Each fish: position; travel heading (counter-clockwise from east) and speed; the smoothed facing, and Yaw, the
@@ -392,10 +459,11 @@ internal sealed class FishShoals
             float a = PredatorRange(0f, Mathf.PI * 2f), r = PredatorRange(PredatorSpawnMin, PredatorSpawnMax);
             float x = pawnPos.x + Mathf.Cos(a) * r, z = pawnPos.z + Mathf.Sin(a) * r;
             var cell = new IntVec3(Mathf.FloorToInt(x), 0, Mathf.FloorToInt(z));
-            if (!WavesBridge.IsSwimmableFishingWater(map, cell) || fishStock == null || fishStock.BodyAt(cell) != predatorBody) continue;
+            if (!Open(map, cell) || fishStock == null || fishStock.BodyAt(cell) != predatorBody) continue;
             p.Live = true;
             p.Leaving = false;
             p.Fade = 0f;
+            p.ShoreHoldUntil = 0f;
             p.X = x;
             p.Z = z;
             p.Heading = p.Target = p.Yaw = PredatorRange(0f, 360f);
@@ -417,19 +485,23 @@ internal sealed class FishShoals
             p.Target = p.Heading + PredatorRange(-PredatorWanderTurn, PredatorWanderTurn);
             p.WanderAt = time + PredatorRange(3f, 6f);
         }
-        if (dist > PullDistance) p.Target = Mathf.Atan2(dz, dx) * Mathf.Rad2Deg + 180f;
+        if (time < p.ShoreHoldUntil) { }
+        else if (dist > PullDistance) p.Target = Mathf.Atan2(dz, dx) * Mathf.Rad2Deg + 180f;
         else if (Nearest(new Vector3(p.X, 0f, p.Z), false, out Vector3 shoal) && Sq(shoal.x - p.X, shoal.z - p.Z) > PredatorNear * PredatorNear)
             p.Target = Mathf.Atan2(shoal.z - p.Z, shoal.x - p.X) * Mathf.Rad2Deg;
-        float chosen = p.Target;
+        float steer = SoftShoreHeading(map, p.X, p.Z, p.Target);
+        float chosen = steer;
+        bool found = false;
         for (int k = 0; k < LookTurns.Length; k++)
         {
-            float h = p.Target + LookTurns[k], a = h * Mathf.Deg2Rad;
-            var look = new IntVec3(Mathf.FloorToInt(p.X + Mathf.Cos(a) * LookAhead), 0, Mathf.FloorToInt(p.Z + Mathf.Sin(a) * LookAhead));
+            float h = steer + LookTurns[k], a = h * Mathf.Deg2Rad;
+            var look = new IntVec3(Mathf.FloorToInt(p.X + Mathf.Cos(a) * HardLookAhead), 0, Mathf.FloorToInt(p.Z + Mathf.Sin(a) * HardLookAhead));
             bool wet;
+            // The cached look is for the unturned heading, which the pull moves, so it only holds while the cell is the same.
             if (k == 0 && look == p.LookCell) wet = p.LookWet;
             else
             {
-                wet = WavesBridge.IsSwimmableFishingWater(map, look);
+                wet = Water(map, look);
                 if (k == 0)
                 {
                     p.LookCell = look;
@@ -437,14 +509,24 @@ internal sealed class FishShoals
                 }
             }
             if (!wet) continue;
-            if (k > 0) p.Target = h;
+            if (k > 0)
+            {
+                p.Target = h;
+                p.ShoreHoldUntil = time + ShoreHoldSeconds;
+            }
             chosen = h;
+            found = true;
             break;
+        }
+        if (!found)
+        {
+            p.Target = chosen = TowardDeeper(map, p.X, p.Z, p.Target);
+            p.ShoreHoldUntil = time + ShoreHoldSeconds;
         }
         p.Heading = Mathf.Repeat(Mathf.MoveTowardsAngle(p.Heading, chosen, PredatorTurnSpeed * dt), 360f);
         float rad = p.Heading * Mathf.Deg2Rad, step = PredatorSpeed * dt;
         float nx = p.X + Mathf.Cos(rad) * step, nz = p.Z + Mathf.Sin(rad) * step;
-        if (WavesBridge.IsSwimmableFishingWater(map, new IntVec3(Mathf.FloorToInt(nx), 0, Mathf.FloorToInt(nz))))
+        if (Water(map, new IntVec3(Mathf.FloorToInt(nx), 0, Mathf.FloorToInt(nz))))
         {
             p.X = nx;
             p.Z = nz;
@@ -508,7 +590,7 @@ internal sealed class FishShoals
             }
             else if (!AnyWaterNear(map, pawnPos, out x, out z)) break;
             var cell = new IntVec3(Mathf.FloorToInt(x), 0, Mathf.FloorToInt(z));
-            if (!WavesBridge.IsSwimmableFishingWater(map, cell)) continue;
+            if (!Open(map, cell)) continue;
             s.Water = WaterKinds.At(map, cell);
             s.Shape = ShapeOf(OdysseyFish.ShoalSpecies(map, cell, rand));
             int full = FullCounts[(int)s.Shape], least = s.Shape == Shape.Long ? 1 : 3;
@@ -528,12 +610,13 @@ internal sealed class FishShoals
             s.CircleDir = index % 2 == 0 ? 1f : -1f;
             s.CircleIndex = index;
             s.LookCell = IntVec3.Invalid;
+            s.ShoreHoldUntil = 0f;
             s.Fresh = true;
             for (int f = 0; f < MaxFish; f++)
             {
                 // Spawned in its slot, swimming with the leader; a slot over land starts on the leader instead.
                 Slot(s, f, out float fx, out float fz);
-                if (f > 0 && f < s.Count && !WavesBridge.IsSwimmableFishingWater(map, new IntVec3(Mathf.FloorToInt(fx), 0, Mathf.FloorToInt(fz))))
+                if (f > 0 && f < s.Count && !Open(map, new IntVec3(Mathf.FloorToInt(fx), 0, Mathf.FloorToInt(fz))))
                 {
                     fx = x;
                     fz = z;
@@ -561,7 +644,7 @@ internal sealed class FishShoals
         for (int i = 0; i < cells; i++)
         {
             IntVec3 c = centre + GenRadial.RadialPattern[i];
-            if (!WavesBridge.IsSwimmableFishingWater(map, c)) continue;
+            if (!Open(map, c)) continue;
             // Reservoir picks, so every qualifying cell is as likely.
             if ((c - centre).LengthHorizontalSquared >= SpawnMin * SpawnMin) { if (rand.Next(++far) == 0) pickFar = c; }
             else if (rand.Next(++near) == 0) pickNear = c;
@@ -589,13 +672,14 @@ internal sealed class FishShoals
                     s.CircleAngle = awayAngle;
                     break;
                 }
-                if (time >= s.WanderAt)
+                bool holding = time < s.ShoreHoldUntil;
+                if (time >= s.WanderAt && !holding)
                 {
                     s.Target = s.Heading + Range(-WanderTurn, WanderTurn);
                     s.WanderAt = time + Range(2f, 4f);
                 }
-                // A shoal drifting off from its swimmer turns back toward them.
-                if (dist > PullDistance) s.Target = awayAngle + 180f;
+                // A shoal drifting off from its swimmer turns back toward them, unless it has just turned off the shore.
+                if (dist > PullDistance && !holding) s.Target = awayAngle + 180f;
                 s.Speed = CruiseSpeed;
                 s.Spread = Mathf.MoveTowards(s.Spread, 1f, dt);
                 break;
@@ -628,7 +712,7 @@ internal sealed class FishShoals
                 float rx = dist > 0.01f ? dx / dist : 1f, rz = dist > 0.01f ? dz / dist : 0f;
                 float pull = (CircleRadius + CircleRadiusStep * s.CircleIndex - dist) * 0.8f;
                 float wx = -rz * s.CircleDir + rx * pull, wz = rx * s.CircleDir + rz * pull;
-                s.Target = Mathf.Atan2(wz, wx) * Mathf.Rad2Deg;
+                if (time >= s.ShoreHoldUntil) s.Target = Mathf.Atan2(wz, wx) * Mathf.Rad2Deg;
                 s.Speed = CircleSpeed;
                 s.Spread = Mathf.MoveTowards(s.Spread, 1f, dt);
                 CircledDegrees += Mathf.Abs(Mathf.DeltaAngle(s.CircleAngle, awayAngle));
@@ -661,17 +745,25 @@ internal sealed class FishShoals
     // unless the next step would leave the water.
     private void Swim(Shoal s, Map map, float dt)
     {
-        float chosen = s.Target;
+        // The soft boundary bends the heading away from the shore (the target itself is left alone); the look-ahead below is
+        // only the hard backstop at the real shore.
+        float steer = SoftShoreHeading(map, s.X, s.Z, s.Target);
+        // Counted once per time the soft pull bends the leader's way noticeably (the developer tests' sign a shoal met the shore).
+        bool bent = Mathf.Abs(Mathf.DeltaAngle(steer, s.Target)) > 10f;
+        if (bent && !s.SoftBent) LeaderShoreTurns++;
+        s.SoftBent = bent;
+        float chosen = steer;
+        bool found = false;
         for (int k = 0; k < LookTurns.Length; k++)
         {
-            float h = s.Target + LookTurns[k];
+            float h = steer + LookTurns[k];
             float a = h * Mathf.Deg2Rad;
-            var cell = new IntVec3(Mathf.FloorToInt(s.X + Mathf.Cos(a) * LookAhead), 0, Mathf.FloorToInt(s.Z + Mathf.Sin(a) * LookAhead));
+            var cell = new IntVec3(Mathf.FloorToInt(s.X + Mathf.Cos(a) * HardLookAhead), 0, Mathf.FloorToInt(s.Z + Mathf.Sin(a) * HardLookAhead));
             bool wet;
             if (k == 0 && cell == s.LookCell) wet = s.LookWet;
             else
             {
-                wet = WavesBridge.IsSwimmableFishingWater(map, cell);
+                wet = Water(map, cell);
                 if (k == 0)
                 {
                     s.LookCell = cell;
@@ -681,18 +773,27 @@ internal sealed class FishShoals
             if (!wet) continue;
             if (k > 0)
             {
-                // Turn the target itself, so the shoal keeps its new way instead of turning back to the shore.
+                // Turn the target itself, so the shoal keeps its new way instead of turning back to the shore, and hold it
+                // for a moment against the pull back to the swimmer and the circling.
                 s.Target = h;
+                s.ShoreHoldUntil = time + ShoreHoldSeconds;
                 LeaderShoreTurns++;
             }
             chosen = h;
+            found = true;
             break;
+        }
+        if (!found)
+        {
+            // Shore on every side (a corner, or a shoal that ended up in the shallows): head for deeper water.
+            s.Target = chosen = TowardDeeper(map, s.X, s.Z, s.Target);
+            s.ShoreHoldUntil = time + ShoreHoldSeconds;
         }
         float turn = s.State == State.Scatter ? FastTurnSpeed : TurnSpeed;
         s.Heading = Mathf.Repeat(Mathf.MoveTowardsAngle(s.Heading, chosen, turn * dt), 360f);
         float rad = s.Heading * Mathf.Deg2Rad, step = s.Speed * dt;
         float nx = s.X + Mathf.Cos(rad) * step, nz = s.Z + Mathf.Sin(rad) * step;
-        if (WavesBridge.IsSwimmableFishingWater(map, new IntVec3(Mathf.FloorToInt(nx), 0, Mathf.FloorToInt(nz))))
+        if (Water(map, new IntVec3(Mathf.FloorToInt(nx), 0, Mathf.FloorToInt(nz))))
         {
             s.X = nx;
             s.Z = nz;
@@ -784,7 +885,7 @@ internal sealed class FishShoals
                 if (s.Wet[f] && next != s.Cell[f])
                 {
                     bool dry = next == s.DryCell[f];
-                    if (!dry && !WavesBridge.IsSwimmableFishingWater(map, next))
+                    if (!dry && !Water(map, next))
                     {
                         s.DryCell[f] = next;
                         dry = true;
@@ -862,9 +963,15 @@ internal sealed class FishShoals
         }
         if (pick < 0) return false;
         nearest.Gone |= 1 << pick;
+        shape = nearest.Shape;
+        // The last fish taken: retire the shoal, or an empty one keeps its slot and circles the swimmer with nothing to draw.
+        if (CountBits(nearest.Gone) >= nearest.Count)
+        {
+            nearest.Live = false;
+            return true;
+        }
         float dx = nearest.X - at.x, dz = nearest.Z - at.z;
         StartScatter(nearest, Mathf.Atan2(dz, dx) * Mathf.Rad2Deg, Mathf.Sqrt(dx * dx + dz * dz), at.x, at.z);
-        shape = nearest.Shape;
         return true;
     }
 

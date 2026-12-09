@@ -66,7 +66,7 @@ public static class SpearfishingUtility
     // The cheap part of CanStartTrip, for WorkGiver.ShouldSkip, and true only for what carried or fetched gear can't change: a
     // pawn with a spear in the inventory, or one who may fetch a spear from storage, is not skipped.
     public static bool SkipTrips(Pawn pawn) =>
-        !WavesBridge.SwimmingOn || !RestedForATrip(pawn) || !AnyZone(pawn.Map) || (!DiveKit.FetchOn && !DiveKit.SpearAtHand(pawn));
+        !WavesBridge.SpearfishingAvailable || !RestedForATrip(pawn) || !AnyZone(pawn.Map) || (!DiveKit.FetchOn && !DiveKit.SpearAtHand(pawn));
 
     // The first dive spot of a trip, in the nearest zone worth a dive with a spot the pawn can afford; IntVec3.Invalid when
     // the pawn can't start a trip. Not a cell scan: like vanilla fishing it picks a zone. outOfReach is set when no spot was
@@ -111,31 +111,78 @@ public static class SpearfishingUtility
     {
         tooFar = false;
         if (!CanStartTrip(pawn)) return IntVec3.Invalid;
-        if (zone.ContainsCell(clicked) && WavesBridge.IsSwimmableFishingWater(pawn.Map, clicked) && CanSwimTo(pawn, clicked) &&
-            DiveSafety.FitToSetOut(pawn, clicked, ShortestDiveCycleTicks(pawn)))
+        if (zone.ContainsCell(clicked) && WavesBridge.IsSwimmableFishingWater(pawn.Map, clicked) && DeepEnoughToDive(pawn.Map, clicked, zone) &&
+            CanSwimTo(pawn, clicked) && DiveSafety.FitToSetOut(pawn, clicked, ShortestDiveCycleTicks(pawn)))
             return clicked;
         return AffordableSpot(pawn, zone, out tooFar);
     }
 
-    // A spot in the zone the pawn can reach, make the shortest dive at and swim home from (ticket 28): the first
-    // sampled spot that fits, or else the edge cell nearest the shore. Rest and warmth only limit how far from shore a spot
-    // may be, so if that edge cell doesn't fit no cell does: tooFar is set and the dearer sampling is skipped.
-    private static IntVec3 AffordableSpot(Pawn pawn, Zone_Spearfishing zone, out bool tooFar)
+    // A spot in the zone the pawn can reach, make the shortest dive at and swim home from (ticket 28), deep enough to dive at
+    // (water-feel ticket 01): the first sampled spot that fits, or else the deep-enough edge cell nearest the shore, or else
+    // the first cell of the zone that fits (a zone over a whole small pond has few deep cells, none on its edge). Rest and
+    // warmth only limit how far from shore a spot may be, so if the edge cell nearest the shore doesn't fit no cell does:
+    // tooFar is set and the dearer sampling is skipped; it is also set when the scan of every cell finds nothing.
+    internal static IntVec3 AffordableSpot(Pawn pawn, Zone_Spearfishing zone, out bool tooFar)
     {
         tooFar = false;
         int cycleTicks = ShortestDiveCycleTicks(pawn);
-        IntVec3 nearest = zone.EdgeCellsNearestShore().FirstOrFallback(c => CanSwimTo(pawn, c), IntVec3.Invalid);
+        List<IntVec3> edge = zone.EdgeCellsNearestShore();
+        IntVec3 nearest = edge.FirstOrFallback(c => CanSwimTo(pawn, c), IntVec3.Invalid);
         if (!nearest.IsValid) return IntVec3.Invalid;
         if (!DiveSafety.FitToSetOut(pawn, nearest, cycleTicks))
         {
             tooFar = true;
             return IntVec3.Invalid;
         }
-        IntVec3 spot = zone.PickDiveSpot(c => CanSwimTo(pawn, c) && DiveSafety.FitToSetOut(pawn, c, cycleTicks));
-        return spot.IsValid ? spot : nearest;
+        Map map = pawn.Map;
+        bool Fits(IntVec3 c) => DeepEnoughToDive(map, c, zone) && CanSwimTo(pawn, c) && DiveSafety.FitToSetOut(pawn, c, cycleTicks);
+        IntVec3 spot = zone.PickDiveSpot(Fits);
+        if (spot.IsValid) return spot;
+        IntVec3 deep = edge.FirstOrFallback(Fits, IntVec3.Invalid);
+        if (deep.IsValid) return deep;
+        // A zone over a whole small pond has only edge cells that touch land, and the few deep-enough cells in its middle can
+        // be missed by the samples, so look through every cell before giving up.
+        deep = zone.Cells.FirstOrFallback(Fits, IntVec3.Invalid);
+        // Every zone has water deep enough by its own measure (its deepest), so none fitting means the Rest or warmth to
+        // reach it is lacking: too far, as for the shore's edge. Never a dive at the water's edge instead.
+        if (!deep.IsValid) tooFar = true;
+        return deep;
     }
 
-    private static bool CanSwimTo(Pawn pawn, IntVec3 c) => !c.IsForbidden(pawn) && pawn.CanReach(c, PathEndMode.OnCell, Danger.Some);
+    // Water-feel ticket 01: whether a cell is far enough from shore to go under at (DiveRules.DiveShoreSteps, less on a
+    // river), or, in a zone with no such water, as far as the zone reaches.
+    public static bool DeepEnoughToDive(Map map, IntVec3 c, Zone_Spearfishing zone = null) =>
+        DiveRules.DeepEnoughToDive(MapComponent_FishStock.ShoreStepsAt(map, c), IsRiver(c.GetTerrain(map)),
+            zone?.DeepestShoreSteps() ?? int.MaxValue);
+
+    // Narrow water (a river under three cells wide, a shallow lake's rim) has no cell DeepEnoughToDive accepts, so a snorkeler
+    // there may go under at the deepest water within its drift: no swimmable cell it could drift to is farther from shore.
+    // On an open beach deeper water is in range, so this stays false at the water's edge.
+    public static bool DeepestWaterNearby(Pawn pawn)
+    {
+        Map map = pawn.Map;
+        int own = MapComponent_FishStock.ShoreStepsAt(map, pawn.Position);
+        int count = GenRadial.NumCellsInRadius(DiveRules.DriftRadius);
+        for (int i = 1; i < count; i++)
+        {
+            IntVec3 c = pawn.Position + GenRadial.RadialPattern[i];
+            if (c.InBounds(map) && WavesBridge.IsSwimmableFishingWater(map, c) && !c.IsForbidden(pawn) &&
+                MapComponent_FishStock.ShoreStepsAt(map, c) > own)
+                return false;
+        }
+        return true;
+    }
+
+    // The fewest steps from shore a dive that starts at `start` may swim to: the rule's, or the start's own if that is less.
+    public static int DiveFloorSteps(Map map, IntVec3 start) =>
+        System.Math.Min(DiveRules.DiveShoreStepsFor(IsRiver(start.GetTerrain(map))), MapComponent_FishStock.ShoreStepsAt(map, start));
+
+    public static bool IsRiver(TerrainDef t) => t == TerrainDefOf.WaterMovingChestDeep || t == TerrainDefOf.WaterMovingShallow;
+
+    // Also fishing water for the current mode: a zone's deep cells stay painted but unused in shallow-water mode, even if
+    // something else (an older Waves) still lets the pawn swim there.
+    private static bool CanSwimTo(Pawn pawn, IntVec3 c) =>
+        !c.IsForbidden(pawn) && WavesBridge.IsSwimmableFishingWater(pawn.Map, c) && pawn.CanReach(c, PathEndMode.OnCell, Danger.Some);
 
     // Where to snorkel (ticket 17): swimmable water (sea, lake or river, ticket 24) within a short swim of dry land, close to
     // the pawn. Any such water will do; zones
@@ -145,12 +192,18 @@ public static class SpearfishingUtility
     public static IntVec3 SnorkelSpot(Pawn pawn)
     {
         Map map = pawn.Map;
+        // Water-feel ticket 01: cells deep enough to freedive at, so a snorkeler doesn't float at the water's edge; the first
+        // swimmable cells met are kept too, for water with none that deep.
         var found = new List<IntVec3>(DiveRules.SnorkelCandidates);
+        var shallow = new List<IntVec3>(DiveRules.SnorkelCandidates);
         map.floodFiller.FloodFill(pawn.Position, c => c.Walkable(map), c =>
         {
-            if (WavesBridge.IsSwimmableFishingWater(map, c) && !c.IsForbidden(pawn)) found.Add(c);
+            if (!WavesBridge.IsSwimmableFishingWater(map, c) || c.IsForbidden(pawn)) return false;
+            if (DeepEnoughToDive(map, c)) found.Add(c);
+            else if (shallow.Count < DiveRules.SnorkelCandidates) shallow.Add(c);
             return found.Count >= DiveRules.SnorkelCandidates;
         }, GenRadial.NumCellsInRadius(DiveRules.SnorkelSearchRadius));
+        if (found.Count == 0) found = shallow;
         found.RemoveAll(c => DistanceToShoreSquared(map, c) > DiveRules.SnorkelMaxCellsFromShore * DiveRules.SnorkelMaxCellsFromShore);
         found.Shuffle();
         foreach (IntVec3 spot in found)
@@ -167,6 +220,8 @@ public static class SpearfishingUtility
         {
             IntVec3 c = from + GenRadial.RadialPattern[Rand.Range(1, GenRadial.NumCellsInRadius(DiveRules.DriftRadius))];
             if (!WavesBridge.IsSwimmableFishingWater(map, c) || c.IsForbidden(pawn)) continue;
+            // From water deep enough to freedive at, drift only to more of it (water-feel ticket 01).
+            if (DeepEnoughToDive(map, from) && !DeepEnoughToDive(map, c)) continue;
             if (DistanceToShoreSquared(map, c) > maxSquared || !pawn.CanReach(c, PathEndMode.OnCell, Danger.Some)) continue;
             return c;
         }

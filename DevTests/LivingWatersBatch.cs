@@ -130,7 +130,7 @@ public class LivingWatersBatch : Batch
             TestTemperature.SetValue(null, WarmWater);
             ctx.Setup($"Developer set Waves' test temperature (the water) to {WarmWater:0.#} C");
             if (!Kit.Require(ctx, id,
-                    (WavesBridge.SwimmingOn, "Waves swimming is on"),
+                    (WavesBridge.WavesSwimming, "Waves swimming is on"),
                     (zone != null && zone.Cells.Count == lake.Count, "the spearfishing zone covers the lake"),
                     (lake.All(c => WavesBridge.IsSwimmableFishingWater(map, c)), "every lake cell is swimmable fishing water"),
                     (diver.CanReach(lake.Last(), PathEndMode.OnCell, Danger.Some), "the diver can swim to the far side of the lake"),

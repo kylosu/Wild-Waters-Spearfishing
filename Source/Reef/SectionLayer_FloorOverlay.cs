@@ -70,8 +70,10 @@ public abstract class SectionLayer_FloorOverlay : SectionLayer
             static layer => layer.ClearSubMeshes(MeshParts.All));
     }
 
+    // Every section of every map draws this every frame it is on screen, and most hold no reef or kelp: those return first.
     public sealed override void DrawLayer()
     {
+        if (subMeshes.Count == 0) return;
         if (!HorizonEdge.OnEdge(section))
         {
             Draw();
@@ -194,6 +196,7 @@ public abstract class SectionLayer_Kelp : SectionLayer_FloorOverlay
     private const float ThroughSwell = 0.45f;
     private static readonly System.Collections.Generic.Dictionary<Material, Material> overVeil = new();
     private Mesh[] frames;
+    private ulong framesKey;
 
     protected SectionLayer_Kelp(Section section) : base(section)
     {
@@ -201,8 +204,8 @@ public abstract class SectionLayer_Kelp : SectionLayer_FloorOverlay
 
     protected override void BeforeBuild()
     {
-        KelpSway.DetachFrames(this, frames);
-        frames = null;
+        // Kept alive for AfterBuild to reuse (see KelpSway.DestroyFrames).
+        KelpSway.TakeFrames(this, frames);
     }
 
     // The sway frames are extra, disabled sub-meshes after the overlay's own, so Endless Horizon's free of a retired layer
@@ -210,8 +213,13 @@ public abstract class SectionLayer_Kelp : SectionLayer_FloorOverlay
     protected override void AfterBuild()
     {
         // The overlay builds at most one submesh, for its one material.
-        if (subMeshes.Count == 0 || !subMeshes[0].finalized) return;
-        frames = KelpSway.BuildFrames(subMeshes[0], Map, Beyond);
+        if (subMeshes.Count == 0 || !subMeshes[0].finalized)
+        {
+            KelpSway.DestroyFrames(frames);
+            frames = null;
+            return;
+        }
+        frames = KelpSway.BuildFrames(subMeshes[0], Map, frames, ref framesKey, Beyond);
         KelpSway.AttachFrames(this, frames, subMeshes[0].material);
     }
 

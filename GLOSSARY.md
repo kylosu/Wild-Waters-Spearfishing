@@ -1,6 +1,6 @@
 # Wild Waters: Spearfishing
 
-An add-on for RimWorld: Waves that lets colonists dive and spear fish in the sea and in deep lakes and rivers, with craftable gear that improves their swimming.
+A RimWorld mod that lets colonists spear fish in the sea, lakes and rivers, with craftable gear that improves their swimming. RimWorld: Waves is optional: it adds deep water and swimming, and without it colonists wade in shallow water.
 
 ## Language
 
@@ -17,7 +17,7 @@ How far the fish stock of a body of fishing water has been fished below its capa
 _Avoid_: Overfishing level, damage
 
 **Regrowth**:
-The fish a body of fishing water gains back each day until it is full: fastest at about half full, slow when nearly empty or nearly full, and faster the more of the water is reef or kelp (up to double for water that is all reef), and slower while threat events stand (urchin barren cells don't count as reef or kelp, and invasive predators cut it by up to half); the same number each day, whatever the floor, when fish stock management is turned off in the settings.
+The fish a body of fishing water gains back each day until it is full: fastest at about half full, slow when nearly empty or nearly full, and faster the more of the water is reef, kelp or seagrass (up to double for water that is all reef; a seagrass cell counts half), and slower while threat events stand (urchin barren cells don't count as reef, kelp or seagrass, and invasive predators cut it by up to half); the same number each day, whatever the floor, when fish stock management is turned off in the settings.
 _Avoid_: Respawn, refill
 
 **Fish-down limit**:
@@ -25,7 +25,7 @@ The share of its capacity a spearfishing zone leaves in the water: its divers st
 _Avoid_: Quota, stop threshold
 
 **Shark encounter**:
-A rare event where a shark bites a diver in deep ocean and takes their catch; a diver with a speargun may drive it off first and keep the catch. Rolled once per spearfishing trip, on a random dive over deep ocean (once the stringer holds a number of fish picked for the trip), at the shark chance set in the mod settings. The shark is a shadow drawn by the dive visuals, never an animal that can be hunted. Never in shallow ocean, lakes or rivers, or while snorkeling.
+A rare event where a shark bites a diver in deep ocean a colonist can reach (with **Waves swimming**, or in **shallow-water mode** when a mod such as No More Waterwalking makes deep ocean passable, ADR 0029), and takes their catch; a diver with a speargun may drive it off first and keep the catch. Rolled once per spearfishing trip, on a random dive over deep ocean (once the stringer holds a number of fish picked for the trip), at the shark chance set in the mod settings. The shark is a shadow drawn by the dive visuals, never an animal that can be hunted. Never in shallow ocean, lakes or rivers, or while snorkeling.
 _Avoid_: Shark attack, shark raid
 
 **Catch**:
@@ -33,8 +33,16 @@ The fish a diver takes from the fish stock and brings ashore.
 _Avoid_: Haul, kill, yield
 
 **Fishing water**:
-Water Waves lets colonists swim in that is sea (shallow or deep ocean), deep lake (`WaterDeep`) or deep river (`WaterMovingChestDeep`). Shallow freshwater, marsh, frozen, toxic and cave water are not fishing water (ADR 0010).
+Sea (shallow or deep ocean), lake (`WaterDeep`, `WaterShallow`) or river (`WaterMovingChestDeep`, `WaterMovingShallow`): the water each body of fishing water and its fish stock is made of. Zones, dives, snorkeling and fins use the part of it colonists can reach: with **Waves swimming**, where Waves lets them swim, which leaves out shallow lake and river (wading water); in **shallow-water mode**, the passable part, which leaves out deep ocean and deep lake on vanilla terrain and includes them when a mod makes them passable (ADR 0029). Marsh, frozen, toxic and cave water are not fishing water (ADR 0010; shallow freshwater joined in waves-optional ticket 01).
 _Avoid_: Swimmable sea (sea is only the ocean part)
+
+**Waves swimming**:
+The state where RimWorld: Waves 1.3.3 or later is loaded, its API is bound and its swimming setting is on, so colonists can swim into deep water. It brings Waves' exhaustion and cold (which fins, wetsuits and buoys answer), sharks in deep ocean and soft surf. Read live, so flipping Waves' setting changes it mid-game. When it is not available, the mod is in shallow-water mode (ADR 0028).
+_Avoid_: Swimming on, Waves enabled
+
+**Shallow-water mode**:
+How Spearfishing runs when Waves swimming is not available (no Waves, Waves too old, or its swimming setting off): colonists wade and fish passable fishing water, deep ocean and deep lake included when a mod makes them passable (the terrain decides, never which mod is loaded, ADR 0029), with no Rest drain, chill, keep-afloat or soft surf, and sharks only in passable deep ocean. Fins add swim speed only, wetsuits and buoys have no Waves effect, and the mod settings say either that only shallow water can be fished or, where deep water is passable, that colonists wade into it. Zones on cells that are not passable stay painted and go unused.
+_Avoid_: Fallback mode, no-Waves mode (Waves can be loaded with swimming off)
 
 **Body of fishing water**:
 Fishing water joined edge to edge: the sea, a lake or a river. Each has one fish stock and one capacity, shared by every spearfishing zone on it; water joined only at a corner is two bodies.
@@ -52,23 +60,35 @@ _Avoid_: Coral, rocks
 Sea floor of seaweed forest beside the reef, where fish are as dense as over reef and which speeds regrowth like reef. Placed in the coastal ocean of new maps whose average yearly temperature is under 22°C, on floor that is not reef: brown kelp under 15°C, olive kelp from 15 to 22°C. The colour is its only difference.
 _Avoid_: Seaweed, weed bed
 
+**Seagrass**:
+Sea floor of broad seagrass meadow on warm coasts, where fish are denser than over bare floor but thinner than over reef: dives over it get half reef's catch bonus, a seagrass cell speeds regrowth half as much as a reef cell, and divers head for reef or kelp before it. Its own floor, not a look of kelp. Placed in the coastal ocean of new maps whose average yearly temperature is 22°C or more, where kelp stops: broad meadows from near the beach, thinning out a short way past the shallows, with reef where the two meet. Urchins graze it like kelp, and the reef nursery grows it cheaper and faster than reef (ADR 0030).
+_Avoid_: Kelp, seaweed, eelgrass
+
+**Shellfish bed**:
+Sea floor of oysters and mussels in the coastal shallows, on bare floor 1 to 4 cells from the beach, placed after reef and seagrass and never instead of them, so cool coasts get more beds than warm ones, where seagrass takes much of that band. Gathered by hand by wading or swimming, so it is reachable without Waves. For catches and regrowth a bed cell counts as bare floor. Each bed cell is full or picked: gathering a full cell takes its shellfish and leaves it picked until it refills some days later. Gathering is Handling work using the Animals skill, like milking, so pacifists can do it, and it gives raw fish. It is never recreation, and an ideoligion that bans fishing doesn't forbid it. Handlers gather only cells the player has marked to gather, and the mark stays, so marked cells are gathered again each time they refill. A picked cell looks sparse, with empty shells. Beds are always on, whatever the fish stock management setting: urchins don't graze them and the reef nursery doesn't grow them. With Endless Horizon, full beds carry on past the map edge. Beds hold no count of their own and never touch the fish stock (ADR 0031).
+_Avoid_: Oyster reef, shell bank, clam bed
+
+**Pearl**:
+A rare find when gathering a full shellfish bed cell, slightly likelier with skill: light and valuable, worth a few gold, and good only for trade.
+_Avoid_: Gem, nacre
+
 **Artificial reef**:
-A 20 steel frame the reef nursery places on a bare painted cell next to grown floor, which a diver with Construction 12 builds and which turns into that neighbour's kind, reef or kelp, 7 days after it is built, and then disappears. The player can't place one by hand: it has no architect entry. Like natural reef, the new cell speeds its water's regrowth. A frame that finishes inside the reef nursery joins grown floor. It exists only with fish stock management on (ADR 0015, ADR 0025).
+A 20 steel frame the reef nursery places on a bare painted cell next to grown floor, which a diver with Construction 12 builds and which turns into that neighbour's kind, reef, kelp or seagrass, 7 days after it is built, and then disappears; a seagrass frame is cheaper and turns sooner (ADR 0030). The player can't place one by hand: it has no architect entry. Like natural reef, the new cell speeds its water's regrowth. A frame that finishes inside the reef nursery joins grown floor. It exists only with fish stock management on (ADR 0015, ADR 0025).
 _Avoid_: Fish attractor, reef block
 
 **Starter**:
-The reef starter, a building the player places inside the reef nursery for 150 steel, after the Spearfishing and Smithing research. Its kind, reef or kelp, is switched with a button on its blueprint or frame, for a whole selection at once, and is fixed once it is built. Kelp is offered only where map generation would place it, and it takes that map's colour. A built starter turns its cell into its kind after 15 days and disappears, and the cell is the nursery's first grown floor. It exists only with fish stock management on (ADR 0025).
+The reef starter, a building the player places inside the reef nursery for 150 steel, after the Spearfishing and Smithing research. Its kind, reef, kelp or seagrass, is switched with a button on its blueprint or frame, for a whole selection at once, and is fixed once it is built. Kelp and seagrass are each offered only on maps whose temperature would place them, and kelp takes that map's colour. A built starter turns its cell into its kind after 15 days and disappears, and the cell is the nursery's first grown floor. It exists only with fish stock management on (ADR 0025).
 _Avoid_: Seed, seedling, cutting
 
 **Grown floor**:
-A nursery cell that a starter or an artificial reef frame has turned into reef or kelp. The nursery places frames on the bare cells beside it, and the overlay shades it fainter than a bare nursery cell. It stays in the nursery and stays when fish stock management is switched off. Natural reef and kelp are never grown floor, so they never make the nursery grow (ADR 0025).
+A nursery cell that a starter or an artificial reef frame has turned into reef, kelp or seagrass. The nursery places frames on the bare cells beside it, and the overlay shades it fainter than a bare nursery cell. It stays in the nursery and stays when fish stock management is switched off. Natural reef, kelp and seagrass are never grown floor, so they never make the nursery grow (ADR 0025).
 
 **Habitat restoration**:
-The mod's way of growing new reef and kelp with player effort: the player paints a reef nursery, places one starter in it, and the nursery places frames ring by ring around the grown floor. Nothing else turns bare sea floor into reef or kelp, and grown floor never spreads on its own. It replaced the earlier labour-only restoration, in which a diver moved cuttings onto bare floor with no frame (ADR 0015, ADR 0022, ADR 0025).
+The mod's way of growing new reef, kelp and seagrass with player effort: the player paints a reef nursery, places one starter in it, and the nursery places frames ring by ring around the grown floor. Nothing else turns bare sea floor into reef, kelp or seagrass, and grown floor never spreads on its own. It replaced the earlier labour-only restoration, in which a diver moved cuttings onto bare floor with no frame (ADR 0015, ADR 0022, ADR 0025).
 _Avoid_: Replanting, reef farming
 
 **Reef nursery**:
-The bare sea floor the player paints for habitat restoration, one tool and no kind: one area per map, drawn as one sea-green overlay, fainter on grown cells, that overlaps spearfishing zones. The starter placed in it decides the kind. On its hourly tick the nursery places an artificial reef blueprint on each bare painted cell with grown floor beside it (orthogonally), of that neighbour's kind, so it grows outward from the starter and spends steel gradually. It cancels the blueprints it placed when a cell is cleared, and never touches a frame under construction, a starter or a blueprint placed by hand. Natural reef and kelp next to the nursery never grow into it. It is the mod's own grid, not a vanilla zone, area or designation (ADR 0022, ADR 0025).
+The bare sea floor the player paints for habitat restoration, one tool and no kind: one area per map, drawn as one sea-green overlay, fainter on grown cells, that overlaps spearfishing zones. The starter placed in it decides the kind. On its hourly tick the nursery places an artificial reef blueprint on each bare painted cell with grown floor beside it (orthogonally), of that neighbour's kind, so it grows outward from the starter and spends steel gradually. It cancels the blueprints it placed when a cell is cleared, and never touches a frame under construction, a starter or a blueprint placed by hand. Natural reef, kelp and seagrass next to the nursery never grow into it. It is the mod's own grid, not a vanilla zone, area or designation (ADR 0022, ADR 0025).
 
 **Hatchery**:
 A powered building on land that raises fry from animal feed (hay, kibble, raw plant food); a hauler carries each full batch to the body of fishing water chosen on the hatchery and releases it there, adding to its fish stock but never past capacity. It exists only with fish stock management on (ADR 0015).
@@ -87,7 +107,7 @@ Non-native predatory fish (lionfish at sea, snakeheads in lakes and rivers) that
 _Avoid_: Pest fish, invaders
 
 **Urchin barren**:
-Reef or kelp cells in the sea that urchins have grazed bare, after an urchin threat event struck a patch of 10 to 20 of them. Barren cells keep their reef or kelp mark underneath but count as bare floor: they leave their water's reef share and lose reef's catch bonus. The barren as a whole grows by one neighbouring reef or kelp cell every 3 days until divers cull it (Spearfishing work, using Melee, with no order needed). A culled cell shows bare floor and gets its reef or kelp back 5 days later. Culling the last barren cell that shows ends the outbreak with a letter (a switch turned off ends it with none), and the culled cells keep their own 5 days; barren cells under a bridge or landfill can't be culled and get their reef or kelp back when the outbreak ends.
+Reef or kelp cells in the sea that urchins have grazed bare, after an urchin threat event struck a patch of 10 to 20 of them. Barren cells keep their reef, kelp or seagrass mark underneath but count as bare floor: they leave their water's reef share and lose reef's catch bonus. The barren as a whole grows by one neighbouring reef, kelp or seagrass cell every 3 days until divers cull it (Spearfishing work, using Melee, with no order needed). A culled cell shows bare floor and gets its reef, kelp or seagrass back 5 days later. Culling the last barren cell that shows ends the outbreak with a letter (a switch turned off ends it with none), and the culled cells keep their own 5 days; barren cells under a bridge or landfill can't be culled and get their reef, kelp or seagrass back when the outbreak ends.
 _Avoid_: Urchin infestation, dead reef
 
 **Diver**:

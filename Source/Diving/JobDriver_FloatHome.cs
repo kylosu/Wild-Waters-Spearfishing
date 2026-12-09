@@ -15,6 +15,7 @@ public class JobDriver_FloatHome : JobDriver
     protected override IEnumerable<Toil> MakeNewToils()
     {
         BuoyAfloat.Register(this);
+        SeaTripHooks.Notify_Trip(this);
         yield return Toils_Goto.GotoCell(TargetIndex.A, PathEndMode.OnCell);
     }
 }

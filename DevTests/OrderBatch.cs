@@ -111,11 +111,15 @@ public class OrderBatch : Batch
         diver.inventory.innerContainer.TryAdd(wetsuit);
         diver.inventory.innerContainer.TryAdd(spear);
         ctx.Setup($"Developer dressed {diver.LabelShort} in a shirt with nothing in hand, and put a basic wetsuit and a pole spear in their inventory");
-        IntVec3 clicked = new IntVec3(area.minX + Land + 1, 0, area.maxZ - 2);
+        // The far zone's cell nearest its shore corner that is deep enough to dive at: a click nearer the shore now moves the
+        // trip to deeper water (water-feel ticket 01).
+        var corner = new IntVec3(area.minX + Land + 1, 0, area.maxZ - 2);
+        IntVec3 clicked = far?.Cells.Where(c => SpearfishingUtility.DeepEnoughToDive(map, c, far)).OrderBy(c => c.DistanceToSquared(corner))
+            .FirstOrFallback(corner) ?? corner;
         if (!Kit.Require(ctx, Order,
                 (near != null && far != null && near != far, "the two zones are separate"),
                 (near.WorthADive && far.WorthADive, "both zones are worth a dive"),
-                (WavesBridge.SwimmingOn, "Waves swimming is on"),
+                (WavesBridge.WavesSwimming, "Waves swimming is on"),
                 (map.zoneManager.ZoneAt(clicked) == far, "the clicked cell is in the far zone"),
                 (diver.Position.DistanceToSquared(near.Cells[0]) < diver.Position.DistanceToSquared(far.Cells[0]), "the near zone is nearer the diver")))
         {

@@ -8,6 +8,8 @@
 	<Spearfishing_ZoneRefused_Frozen>这片水域已经冰冻。</Spearfishing_ZoneRefused_Frozen>
 	<Spearfishing_ZoneRefused_Toxic>这片水域有毒，没人会在里面潜水。</Spearfishing_ZoneRefused_Toxic>
 	<Spearfishing_ZoneRefused_Marsh>沼泽又浅又泥泞，无法游泳。</Spearfishing_ZoneRefused_Marsh>
+	<Spearfishing_ZoneRefused_TooDeep>这片水域太深，没有 Waves 就无法涉水。</Spearfishing_ZoneRefused_TooDeep>
+	<Spearfishing_ZoneRefused_TooDeepWavesLoaded>这片水域太深，无法涉水。Waves 的游泳功能已关闭或不可用。</Spearfishing_ZoneRefused_TooDeepWavesLoaded>
 	<Spearfishing_ZoneRefused_Cave>这片水域位于岩石屋顶下。鱼叉捕鱼需要开阔水域。</Spearfishing_ZoneRefused_Cave>
 	<Spearfishing_ZoneRefused_NotSwimmable>殖民者不会在这片水域游泳。</Spearfishing_ZoneRefused_NotSwimmable>
 	<Spearfishing_ZoneFishStock>鱼群存量：{0}（{2}条鱼中的{1}条）</Spearfishing_ZoneFishStock>
@@ -30,6 +32,9 @@
 	<Spearfishing_RestoreRefused_NotSea>只能恢复海床，不能恢复陆地、湖或河。</Spearfishing_RestoreRefused_NotSea>
 	<Spearfishing_RestoreRefused_NotBare>这片海床已经是礁石或海带。</Spearfishing_RestoreRefused_NotBare>
 	<Spearfishing_RestoreRefused_Recovering>海胆被清除后，这片海床已在恢复生长。</Spearfishing_RestoreRefused_Recovering>
+	<Spearfishing_SettingShallowWaterMode>没有 Waves 时只能在浅水区捕鱼。RimWorld: Waves 会加入深水区。</Spearfishing_SettingShallowWaterMode>
+	<Spearfishing_SettingShallowWaterModeWavesLoaded>Waves 的游泳功能已关闭或不可用时，只能在浅水区捕鱼。</Spearfishing_SettingShallowWaterModeWavesLoaded>
+	<Spearfishing_SettingDeepWaterWading>殖民者会涉入深水区捕鱼。RimWorld: Waves 会让他们改为游泳。</Spearfishing_SettingDeepWaterWading>
 	<Spearfishing_SettingDiveVisuals>潜水视觉效果</Spearfishing_SettingDiveVisuals>
 	<Spearfishing_SettingDiveVisualsDesc>潜水者潜水时会消失在水下，鱼影会绕着他们游动，叉中鱼时会有小小的水花。漂浮的游泳者会面朝下绘制，潜水也有自己的声音。关闭后，潜水者和浮潜者会保持可见，漂浮的小人按Waves的方式绘制，也不再播放潜水音效。渔获和鲨鱼不受影响。</Spearfishing_SettingDiveVisualsDesc>
 	<Spearfishing_SettingFetchDiveGear>叉鱼者自带潜水装备</Spearfishing_SettingFetchDiveGear>
@@ -39,6 +44,7 @@
 	<Spearfishing_SettingSoftSurfSwell>涌浪</Spearfishing_SettingSoftSurfSwell>
 	<Spearfishing_SettingSoftSurfSwellDesc>在开阔的海面上加入轻柔的涌浪，涌浪靠近海岸时会变成Waves的浪卷。</Spearfishing_SettingSoftSurfSwellDesc>
 	<Spearfishing_SettingSoftSurfUnavailable>不可用：当前版本的Waves缺少柔和浪花所需的内容，因此显示Waves自带的浪花。</Spearfishing_SettingSoftSurfUnavailable>
+	<Spearfishing_SettingSoftSurfNoWaves>不可用：柔和浪花需要RimWorld: Waves。</Spearfishing_SettingSoftSurfNoWaves>
 	<Spearfishing_SettingSoftSurfUntested>尚未在Waves {0}上测试，因此显示Waves自带的浪花。勾选可强行尝试。</Spearfishing_SettingSoftSurfUntested>
 	<Spearfishing_SoftSurfTripped>柔和浪花遇到问题，本次游戏中已关闭，Waves自带的浪花已恢复。该设置保持开启，下次启动游戏时柔和浪花会再次尝试。</Spearfishing_SoftSurfTripped>
 	<Spearfishing_SettingSoftSurfUntestedDesc>柔和浪花尚未在Waves {0}上测试，因此在你于此勾选前保持关闭。勾选后仅对Waves {0}生效：Waves下次更新后会再次关闭，需要重新勾选。</Spearfishing_SettingSoftSurfUntestedDesc>

@@ -23,12 +23,16 @@ namespace Spearfishing.DevTests;
 // and no reef nursery, as saves before fish recovery ticket 08 did; on load each becomes a nursery cell and no designation is
 // left (ADR 0022).
 //
+// Waves-optional ticket 01: shallow freshwater became fishing water. A third reload saves a walled lake, a deep middle with a
+// WaterShallow rim, the way a save from before that did: its body named by its lowest deep cell at half stock, and no
+// fishWaterVersion marker. On load the deep cells keep their fish and the rim joins full, as for water newly dug.
+//
 // Setup: a strip of land beside deep sea, half bare ocean and half deep reef, all zoned except the cells in vanilla's no-zone
 // band along the map edge, which zoning refuses (Kit.Area can reach it). Spearfishing research is done. A
 // fully geared diver (steel-tipped pole spear, fins, buoy, glass mask, wetsuit) is mid-trip with fish on the stringer and the
 // zone depleted; a second colonist carries raw fish; raw fish and one of every gear item lie on land; the second colonist has
 // swimming tolerance. The runner saves and reloads the game with the mod, and archives the save in the run folder.
-public class SaveRemovalBatch : Batch
+public class SaveRemovalBatch : Batch, INeedsWaves
 {
     private const int Width = 20, Height = 12, Land = 5, TripLimit = 8000;
     private const float WarmSea = 20f;
@@ -37,15 +41,19 @@ public class SaveRemovalBatch : Batch
     private const string ZonesCase = "spearfishing.zones-survive-reload";
     private const string OldSaveCase = "spearfishing.old-depletion-grid-loads-full";
     private const string OldMarksCase = "spearfishing.old-restoration-marks-become-nursery";
+    private const string OldWaterCase = "spearfishing.old-save-lake-keeps-fish-and-gains-rim";
+    private const int LakeSize = 8;
+    private const float OldLakeFraction = 0.5f;
 
     public override string Id => "spearfishing-save-removal";
-    public override int SegmentCount => 3;
+    public override int SegmentCount => 4;
     public override IReadOnlyList<PlannedCase> Plan { get; } = new[]
     {
         new PlannedCase(CaseId, Levels.Mechanical),
         new PlannedCase(ZonesCase, Levels.Mechanical),
         new PlannedCase(OldSaveCase, Levels.Mechanical),
         new PlannedCase(OldMarksCase, Levels.Mechanical),
+        new PlannedCase(OldWaterCase, Levels.Mechanical),
     };
 
     // While set, saving writes the map's fish stock as a save from before ADR 0013 did: a fully fished per-cell depletion grid.
@@ -64,10 +72,16 @@ public class SaveRemovalBatch : Batch
 
     public override IEnumerable<Wait> Segment(int index, BatchContext ctx)
     {
+        if (index == 3)
+        {
+            OldWaterLoaded(ctx);
+            yield break;
+        }
         if (index == 2)
         {
             OldGridLoaded(ctx);
             OldMarksLoaded(ctx);
+            foreach (var w in SaveLakeAsOldWater(ctx)) yield return w;
             yield break;
         }
         if (index == 1)
@@ -501,6 +515,99 @@ public class SaveRemovalBatch : Batch
         byte[] grid = new byte[__instance.map.cellIndices.NumGridCells];
         for (int i = 0; i < grid.Length; i++) grid[i] = 255;
         DataExposeUtility.LookByteArray(ref grid, "fishDepletion");
+    }
+
+    // While set, saving writes the walled lake's stock as a save from before shallow freshwater was fishing water.
+    private static int oldLakeCell = -1;
+    private static Harmony oldWaterHarmony;
+
+    // A walled lake on land: a deep middle with a one-cell WaterShallow rim. Its saved stock is written as the old list saw it:
+    // the deep middle alone, named by its lowest cell, at half stock, with no version marker.
+    private static IEnumerable<Wait> SaveLakeAsOldWater(BatchContext ctx)
+    {
+        var map = ctx.Map;
+        CellRect area;
+        try
+        {
+            area = Kit.Area(ctx, LakeSize, LakeSize);
+        }
+        catch (SetupException e)
+        {
+            ctx.Begin(OldWaterCase).SetupFailed(e.Message);
+            yield break;
+        }
+        foreach (var c in area.EdgeCells) Kit.Place(ctx, ThingDefOf.Wall, c, Rot4.North, ThingDefOf.Steel, quiet: true);
+        var inside = area.ContractedBy(1);
+        var deep = inside.ContractedBy(1);
+        foreach (var c in inside.Cells) map.terrainGrid.SetTerrain(c, deep.Contains(c) ? TerrainDefOf.WaterDeep : TerrainDefOf.WaterShallow);
+        oldLakeCell = deep.Cells.Min(c => map.cellIndices.CellToIndex(c));
+        ctx.Remember("oldLakeCell", oldLakeCell.ToString(CultureInfo.InvariantCulture));
+        ctx.Remember("oldLakeDeep", deep.Area.ToString(CultureInfo.InvariantCulture));
+        ctx.Remember("oldLakeCells", inside.Area.ToString(CultureInfo.InvariantCulture));
+        oldWaterHarmony = new Harmony(Harness.Settings.HarmonyId + ".old-fish-water");
+        oldWaterHarmony.Patch(AccessTools.Method(typeof(FishStockModel), nameof(FishStockModel.SaveState)),
+            prefix: new HarmonyMethod(typeof(SaveRemovalBatch), nameof(OldWaterBodies)));
+        oldWaterHarmony.Patch(AccessTools.Method(typeof(MapComponent_FishStock), "ExposeFishWaterVersion"),
+            prefix: new HarmonyMethod(typeof(SaveRemovalBatch), nameof(SkipOnSave)));
+        ctx.Setup($"Developer walled {area} in steel and painted a lake inside: {deep.Area} cells of WaterDeep with a rim of " +
+                  $"{inside.Area - deep.Area} cells of WaterShallow; patched saving to write its stock as a save from before shallow freshwater " +
+                  $"was fishing water: its lowest deep cell at {OldLakeFraction:0.0} of capacity, and no fishWaterVersion");
+        yield return Wait.Reload();
+    }
+
+    private static bool OldWaterBodies(ref List<SavedBody> __result)
+    {
+        if (oldLakeCell < 0 || Scribe.mode != LoadSaveMode.Saving) return true;
+        __result = new List<SavedBody> { new SavedBody(oldLakeCell, OldLakeFraction) };
+        return false;
+    }
+
+    private static bool SkipOnSave() => oldLakeCell < 0 || Scribe.mode != LoadSaveMode.Saving;
+
+    private static void OldWaterLoaded(BatchContext ctx)
+    {
+        oldLakeCell = -1;
+        oldWaterHarmony?.UnpatchAll(oldWaterHarmony.Id);
+        oldWaterHarmony = null;
+        var map = ctx.Map;
+        if (ctx.Recall("oldLakeCell") == null)
+        {
+            ctx.Begin(OldWaterCase).SetupFailed("the third segment did not set up the lake");
+            return;
+        }
+        int lakeCell = int.Parse(ctx.Recall("oldLakeCell"), CultureInfo.InvariantCulture);
+        int deep = int.Parse(ctx.Recall("oldLakeDeep"), CultureInfo.InvariantCulture), cells = int.Parse(ctx.Recall("oldLakeCells"), CultureInfo.InvariantCulture);
+        string evidence = Path.Combine(GenFilePaths.SaveDataFolderPath, Harness.Settings.EvidenceFolder);
+        var save = Directory.Exists(evidence)
+            ? new DirectoryInfo(evidence).GetFiles("*spearfishing-save-removal-2*", SearchOption.AllDirectories).OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()
+            : null;
+        int markers = 0, bodyCells = 0;
+        if (save != null)
+        {
+            var doc = new XmlDocument();
+            doc.Load(save.FullName);
+            foreach (XmlElement e in doc.GetElementsByTagName("*"))
+            {
+                if (e.Name == "fishWaterVersion") markers++;
+                if (e.Name == "fishBodyCells") bodyCells += e.ChildNodes.Count;
+            }
+        }
+        var model = MapComponent_FishStock.For(map);
+        int body = model.BodyAt(lakeCell);
+        int bodyCellCount = model.CellCount(body);
+        float stock = model.Stock(body);
+        // The deep cells' half stock plus the rim full: no fish lost, none reset.
+        float expected = deep * OldLakeFraction + (cells - deep);
+        ctx.Begin(OldWaterCase)
+            .Expect("saveFound", true).Expect("fishWaterVersionInSave", 0).Expect("bodyEntriesInSave", 1)
+            .Expect("lakeCells", cells).Expect("lakeStock", expected.ToString("0.###", CultureInfo.InvariantCulture))
+            .Observe("saveFile", save?.FullName ?? "none").Observe("fishWaterVersionInSave", markers).Observe("bodyEntriesInSave", bodyCells)
+            .Observe("lakeCells", bodyCellCount).Observe("lakeStock", stock.ToString("0.###", CultureInfo.InvariantCulture))
+            .Observe("lakeCapacity", model.Capacity(body)).Observe("deepCells", deep)
+            .Evidence("Read with the save's own fraction against today's water list, the lake would come back at half of all its cells: " +
+                      $"{cells * OldLakeFraction:0.#} fish, fewer than the {deep * OldLakeFraction:0.#} its deep water held plus a full rim.")
+            .Check(save != null && markers == 0 && bodyCells == 1 && bodyCellCount == cells && Kit.Near(stock, expected, 0.01f),
+                "a save from before shallow freshwater was fishing water did not load with the lake's deep water keeping its fish and its rim full");
     }
 
     private static void OldGridLoaded(BatchContext ctx)

@@ -79,6 +79,7 @@ public class JobDriver_Snorkel : JobDriver_SeaTrip
         toil.initAction = () =>
         {
             pawn.pather.StopDead();
+            freediveFloorSteps = SpearfishingUtility.DiveFloorSteps(Map, pawn.Position);
             toil.defaultDuration = NextDiveTicks();
             ticksLeftThisToil = toil.defaultDuration;
         };
@@ -90,8 +91,13 @@ public class JobDriver_Snorkel : JobDriver_SeaTrip
         return toil;
     }
 
-    // Under the water a snorkeler drifts over the same water a drift at the surface may reach (SnorkelDriftCell).
-    private bool InSnorkelWater(IntVec3 c) => WavesBridge.IsSwimmableFishingWater(Map, c) && !c.IsForbidden(pawn);
+    // Under the water a snorkeler drifts over the same water a drift at the surface may reach (SnorkelDriftCell), never nearer
+    // the shore than a dive may go under (water-feel ticket 01), or than the start itself where the water is narrower.
+    private bool InSnorkelWater(IntVec3 c) => WavesBridge.IsSwimmableFishingWater(Map, c) && !c.IsForbidden(pawn) &&
+                                              MapComponent_FishStock.ShoreStepsAt(Map, c) >= freediveFloorSteps;
+
+    // Unsaved: the fewest steps from shore this freedive may swim to, set as it goes under.
+    private int freediveFloorSteps;
 
     private bool NearShore(IntVec3 c) =>
         SpearfishingUtility.DistanceToShoreSquared(Map, c) <= DiveRules.SnorkelMaxCellsFromShore * DiveRules.SnorkelMaxCellsFromShore;
@@ -108,7 +114,11 @@ public class JobDriver_Snorkel : JobDriver_SeaTrip
                 return;
             }
             float roll = Rand.Value;
-            if (roll < DiveRules.FreediveChance)
+            // Too near the shore to go under (water-feel ticket 01): the roll that would have freedived drifts instead, unless
+            // this is the deepest water within the drift, as in narrow water where no cell is deep enough. The freedive then
+            // floors at the pawn's own shore steps (DiveFloorSteps takes the lesser), so it still moves under the water.
+            if (roll < DiveRules.FreediveChance && (SpearfishingUtility.DeepEnoughToDive(Map, pawn.Position) ||
+                                                    SpearfishingUtility.DeepestWaterNearby(pawn)))
             {
                 JumpToToil(freedive);
                 return;

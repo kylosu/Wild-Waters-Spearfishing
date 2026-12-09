@@ -13,6 +13,8 @@
     "perf": ["brrainz.harmony", "dubwise.dubsperformanceanalyzer.steam", "ludeon.rimworld", "patrickschwarzer.waves", "kylemhb.wildwaters.spearfishing"],
     "odyssey": ["brrainz.harmony", "ludeon.rimworld", "ludeon.rimworld.odyssey", "patrickschwarzer.waves", "kylemhb.wildwaters.spearfishing"],
     "dbh": ["brrainz.harmony", "ludeon.rimworld", "dubwise.dubsbadhygiene", "patrickschwarzer.waves", "kylemhb.wildwaters.spearfishing"],
+    "no-waves": ["brrainz.harmony", "ludeon.rimworld", "kylemhb.wildwaters.spearfishing"],
+    "no-more-waterwalking": ["brrainz.harmony", "ludeon.rimworld", "satpyn.deepswimming", "kylemhb.wildwaters.spearfishing"],
     "waves-no-sea": ["brrainz.harmony", "ludeon.rimworld", "patrickschwarzer.waves", "kylemhb.wildwaters.spearfishing"],
     "waves-no-swimming-setting": ["brrainz.harmony", "ludeon.rimworld", "patrickschwarzer.waves", "kylemhb.wildwaters.spearfishing"],
     "waves-no-hooks": ["brrainz.harmony", "ludeon.rimworld", "patrickschwarzer.waves", "kylemhb.wildwaters.spearfishing"],
@@ -25,6 +27,7 @@
     "endless-horizon": ["brrainz.harmony", "ludeon.rimworld", "patrickschwarzer.waves", "jongsh.endlesshorizon", "kylemhb.wildwaters.spearfishing"],
     "endless-horizon-soft-surf": ["brrainz.harmony", "ludeon.rimworld", "patrickschwarzer.waves", "jongsh.endlesshorizon", "kylemhb.wildwaters.spearfishing"],
     "ocean-overhaul": ["brrainz.harmony", "ludeon.rimworld", "patrickschwarzer.waves", "pigeaca.reefkin", "kylemhb.wildwaters.spearfishing"],
+    "realistic-water": ["brrainz.harmony", "ludeon.rimworld", "holocenehorror.realisticrivers", "kylemhb.wildwaters.spearfishing"],
     "promo": ["brrainz.harmony", "ludeon.rimworld", "ludeon.rimworld.odyssey", "patrickschwarzer.waves", "patrickschwarzer.rivers", "jongsh.endlesshorizon", "kylemhb.wildwaters.spearfishing"]
   }
 }

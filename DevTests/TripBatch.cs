@@ -19,7 +19,7 @@ namespace Spearfishing.DevTests;
 // cleared area and zones all of it. The quickstart colonists are removed so only the two test pawns act. The diver is kept
 // rested (Waves drains Rest in deep water; the safe exits are ticket 05). After the first trip ends, the diver's
 // Spearfishing priority is set to 0 so the stock reading isn't moved by a second trip.
-public class TripBatch : Batch
+public class TripBatch : Batch, INeedsWaves
 {
     private const int Land = 4, Width = 16, Height = 10;
     private const int TripTicks = 30000;
@@ -87,7 +87,7 @@ public class TripBatch : Batch
                 (zone != null && zone.Cells.Count == sea.Count, "the spearfishing zone covers the sea strip"),
                 (capacity > 0f && stockBefore >= capacity - 0.01f, "the zone starts at full stock"),
                 (diver.CanReach(sea.Last(), Verse.AI.PathEndMode.OnCell, Danger.Some), "the diver can swim to the far side of the zone"),
-                (WavesBridge.SwimmingOn, "Waves swimming is on"),
+                (WavesBridge.WavesSwimming, "Waves swimming is on"),
                 (SpearfishingUtility.Spear(diver) != null, "the diver holds a spear")))
         {
             Kit.SkipRemaining(ctx, this, "the trip's setup failed", CoverageReasons.Blocked);
@@ -186,6 +186,12 @@ public class TripBatch : Batch
             if (onStringer <= 0) drawnEmpty++;
             stagesSeen.Add($"{onStringer}/{cap} stage {stage}"); // not translated
         };
+        // The harness runs many ticks per rendered frame (30 ms of ticks each), and the stringer is drawn once per rendered frame,
+        // so a catch carried for less than a frame was never drawn (0 draws in seam run 20261208-093726 and trip run
+        // 20261208-091927, 1 in many earlier ones). Stop ticking at the first fish on the stringer and let a few frames render.
+        var carrying = Wait.Until(() => diver.jobs.curDriver is JobDriver_DiveTrip { FishOnStringer: > 0 }, TripTicks, Kit.All(Watch, HoldRestedAndWarm));
+        yield return carrying;
+        if (!carrying.TimedOut) yield return Wait.Frames(5);
         // Waits for a trip that has had a whole dive the stringer did not fill, the only kind whose length is checked: the seam run
         // 20261118-101326 and its rerun had a first trip whose one dive filled the stringer, so the diver keeps taking trips.
         var trip = Wait.Until(() => tripSeen && diver.jobs.curDriver is not JobDriver_DiveTrip && diveUnder.Count > 0 &&
@@ -392,8 +398,8 @@ public class TripBatch : Batch
             swimming.SetValue(settings, false);
             apply.Invoke(null, null);
             ctx.Setup("Developer turned Waves' swimming setting off and applied it as the settings window does");
-            bool skipped = giver.ShouldSkip(diver) && giver.NonScanJob(diver) == null;
-            bool bridgeOff = !WavesBridge.SwimmingOn;
+            bool skipped = giver.NonScanJob(diver) == null;
+            bool bridgeOff = !WavesBridge.WavesSwimming;
             var window = Wait.Ticks(2500, Kit.All(Kit.KeepRested(diver), () =>
             {
                 if (diver.jobs.curDriver is JobDriver_DiveTrip) tripTicks++;
@@ -402,8 +408,8 @@ public class TripBatch : Batch
             ctx.Begin("spearfishing.swimming-off-no-work").Subject(diver)
                 .Expect("bridgeReportsSwimming", false).Expect("giverOffersJob", false).Expect("ticksOnTrip", 0)
                 .Observe("bridgeReportsSwimming", !bridgeOff).Observe("giverOffersJob", !skipped).Observe("ticksOnTrip", tripTicks)
-                .Evidence("With swimming off Waves also makes deep water impassable; the bridge's swimming check in the work giver is the gate under test.")
-                .Check(bridgeOff && skipped && tripTicks == 0, "spearfishing work was offered with Waves' swimming off");
+                .Evidence("With swimming off Spearfishing switches to shallow-water mode (waves-optional ticket 02): the deep-ocean zone can't be waded, so the giver finds no spot. Shallow water is covered by spearfishing-waves-no-swimming-setting.")
+                .Check(bridgeOff && skipped && tripTicks == 0, "a trip into deep water was offered with Waves' swimming off");
         }
         finally
         {

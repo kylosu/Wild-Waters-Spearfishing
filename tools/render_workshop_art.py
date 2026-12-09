@@ -193,7 +193,7 @@ def hero():
         sprite(art, (left + 92, 400, 320, 260), max_scale=3.2, rotate=turn)
         para(left + 252, 724, line, 440, 40, color, center=True, gap=1.28)
     text(W / 2, 920, "Divers, fish shoals and gear for the water", 44, INK, center=True)
-    text(W / 2, 978, "that RimWorld: Waves brings to your map.", 44, INK, center=True)
+    text(W / 2, 978, "with or without RimWorld: Waves.", 44, INK, center=True)
 
     card((24, 1070, 1576, 1500))
     text(64, 1108, "Your balance", 52, SAND, title=True)
@@ -210,8 +210,8 @@ def hero():
     card((24, 1530, 784, 1960))
     card((812, 1530, 1576, 1960))
     text(64, 1568, "Requirements", 48, SAND, title=True)
-    y = para(64, 1650, "Harmony and RimWorld: Waves.", 680, 38)
-    para(64, y + 20, "Biotech, Odyssey, Living Waters, Dubs Bad Hygiene and Endless Horizon supported.", 680, 34, MUTED)
+    y = para(64, 1650, "Harmony. Waves is optional.", 680, 38)
+    para(64, y + 20, "Realistic Water, No More Waterwalking, Biotech, Odyssey, Living Waters, Dubs Bad Hygiene and Endless Horizon supported.", 680, 34, MUTED)
     text(852, 1568, "Save games", 48, SAND, title=True)
     y = para(852, 1650, "Can be added mid-save.", 680, 38)
     para(852, y + 20, "Removal drops the mod's zones, buildings, gear and fish.", 680, 34, MUTED)
@@ -291,7 +291,7 @@ def getting_started():
     tile("Spearfishing/Terrain/KelpOverlayOlive", (cx - 120, 360, 240))
     draw.rounded_rectangle((cx - 120, 360, cx + 120, 600), radius=18, outline=SEA, width=5)
     text(cx, 640, "Zone menu", 36, INK, center=True)
-    text(cx, 694, "on deep sea, lake or river", 30, MUTED, center=True)
+    text(cx, 694, "on the sea, a lake or a river", 30, MUTED, center=True)
     text(cx, 744, "over reef or kelp if you can", 30, KELP, center=True)
 
     cx = 800

@@ -2,6 +2,30 @@
 
 <!-- Agent read route: read only the newest relevant release; locate older versions by searching `^## ` headings. -->
 
+## 2026-12-09
+
+Version 0.4.0.
+
+### Added
+
+- Works with No More Waterwalking when Waves isn't loaded. Deep ocean and deep lake become fishable, deep ocean has sharks, and spearguns fire from deep water. Divers and snorkelers at the surface keep Spearfishing's swimming look, with their gear on and the spear at their side. Running it with Waves isn't supported. Spearfishing loads after it.
+- RimWorld: Waves is now optional. Without it, or with Waves' swimming setting off, colonists fish in shallow-water mode: they wade into shallow sea, shallow lakes, and shallow and chest-deep rivers, and the zone tool refuses deep ocean and deep lakes as too deep to wade. Trips, snorkeling, the right-click order, the fish stock, reef, kelp, urchins, predators and the hatchery all work. Fins still add swim speed. The mod settings show one line in this mode saying only shallow water can be fished.
+
+### Changed
+
+- Divers and snorkelers move slowly and steadily in the water instead of darting about, with or without Waves. Under the water they swim in long, gentle curves.
+- Nobody dives right at the water's edge. A diver goes under at least three cells from shore, or two on a river, and swims on to deeper water if they come up too close. Snorkelers float out where they can freedive, or in narrow water, such as a river under three cells wide, go under at the deepest water near them.
+- Without Waves swimming, divers and snorkelers now swim face down once the water is deep enough to dive in, on the way out, at the spot and on the way home. Closer in they still wade upright.
+- Fish keep off the shore instead of getting stuck against the beach or a pond's edge. They curve away from it smoothly as they near it, rather than turning at a line.
+- Shallow lakes and shallow rivers now count as fishing water, so a lake or river holds a few more fish from its shallow rim. With Waves swimming on, the zone tool still refuses them as wading water. Saves from before keep their fish.
+- Without Waves swimming there is no exhaustion, cold or drowning in the water, no sharks (they need deep ocean) and no soft surf. Wetsuits are ordinary clothes and buoys only add stringer capacity. Waves' stats on the fins and wetsuits now apply only when Waves is loaded.
+- Waves moved from a required mod to a load-after mod. Existing saves load with or without it, and zones on deep water stay painted but unused until Waves returns.
+- Coastal maps spend less time each frame drawing reef, kelp, urchin barrens and soft surf. The code that draws divers and sets their swimming pace now runs only while someone is diving, snorkeling or floating home.
+
+### Fixed
+
+- Fixed soft surf's foam flickering. The foam behind each wave vanished for one frame about every 0.6 seconds.
+
 ## 2026-12-08
 
 Version 0.3.3.

@@ -67,7 +67,7 @@ public class HygieneBatch : Batch
         if (!Kit.Require(ctx, caseId,
                 (zone != null && zone.Cells.Count == sea.Count, "the spearfishing zone covers the sea strip"),
                 (diver.CanReach(sea.Last(), Verse.AI.PathEndMode.OnCell, Danger.Some), "the diver can swim to the far side of the zone"),
-                (WavesBridge.SwimmingOn, "Waves swimming is on")))
+                (WavesBridge.WavesSwimming, "Waves swimming is on")))
             yield break;
 
         if (dbhLoaded)

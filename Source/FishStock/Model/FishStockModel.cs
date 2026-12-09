@@ -42,16 +42,22 @@ public sealed class FishStockModel
     }
 
     // isFishingWater says whether a cell index is fishing water. saved holds the fractions to restore; bodies it doesn't
-    // name start full. isReefOrKelp says whether a cell's floor is reef or kelp; null for none anywhere.
+    // name start full. isReefOrKelp says whether a cell's floor is reef or kelp; null for none anywhere. savedWater is the
+    // fishing water the saved fractions were recorded against, when that list differs from isFishingWater (a save from before
+    // shallow freshwater was fishing water); null when they match.
     public FishStockModel(int width, int height, Func<int, bool> isFishingWater, IEnumerable<SavedBody> saved = null,
-        Func<int, bool> isReefOrKelp = null)
+        Func<int, bool> isReefOrKelp = null, Func<int, bool> savedWater = null)
     {
         this.width = width;
         this.height = height;
         this.isFishingWater = isFishingWater;
         this.isReefOrKelp = isReefOrKelp;
         if (saved != null) pending = new List<SavedBody>(saved);
+        if (pending != null && pending.Count > 0) this.savedWater = savedWater;
     }
+
+    // The old water list the pending fractions belong to, until the first build reconciles them.
+    private Func<int, bool> savedWater;
 
     // Rises with every build, so a zone knows to find its body again.
     public int Version
@@ -251,7 +257,8 @@ public sealed class FishStockModel
     public List<SavedBody> SaveState()
     {
         // A change waiting to be carried over is carried now, so a save made before the next read keeps every fraction.
-        if (stale && carryPending) EnsureBuilt();
+        // So is a save from an old water list, so the new save names today's bodies.
+        if (stale && (carryPending || savedWater != null)) EnsureBuilt();
         if (stale) return pending == null ? new List<SavedBody>() : new List<SavedBody>(pending);
         var saved = new List<SavedBody>();
         foreach (Body b in bodies)
@@ -277,7 +284,8 @@ public sealed class FishStockModel
     private void EnsureBuilt()
     {
         if (!stale) return;
-        Build();
+        if (savedWater != null) RestoreUnderSavedWater();
+        Build(isFishingWater);
         stale = false;
         version++;
         if (reanchorPending) ReanchorPredators();
@@ -291,13 +299,40 @@ public sealed class FishStockModel
         pending = null;
     }
 
+    // Restores the saved fractions onto the bodies of the water list they were recorded against, then treats the switch to
+    // today's list as a terrain change: the build that follows carries each old body's fraction over by capacity weight, and
+    // cells new to fishing water join full. So an old body keeps its fish, gains its new cells full, and bodies the new water
+    // joins together never lose or reset each other's fish.
+    private void RestoreUnderSavedWater()
+    {
+        Build(savedWater);
+        savedWater = null;
+        foreach (SavedBody s in pending)
+        {
+            int body = s.Cell >= 0 && s.Cell < bodyAt.Length ? bodyAt[s.Cell] : -1;
+            if (body >= 0) SetStockFractionOf(body, s.Fraction);
+        }
+        pending = null;
+        carryPending = bodies.Exists(b => b.Stock < b.Capacity);
+        if (!carryPending) return;
+        (priorBodyAt, bodyAt) = (bodyAt, priorBodyAt);
+        priorBodies.Clear();
+        priorBodies.AddRange(bodies);
+    }
+
+    private void SetStockFractionOf(int body, float fraction)
+    {
+        Body b = bodies[body];
+        b.Stock = b.Capacity * Math.Max(0f, Math.Min(1f, fraction));
+    }
+
     // Flood fill in cell order, so each body's first cell is its lowest index. Every body starts full.
-    private void Build()
+    private void Build(Func<int, bool> water)
     {
         int count = width * height;
         bodyAt ??= new int[count];
         bodies.Clear();
-        for (int i = 0; i < count; i++) bodyAt[i] = isFishingWater(i) ? Unvisited : -1;
+        for (int i = 0; i < count; i++) bodyAt[i] = water(i) ? Unvisited : -1;
         var stack = new Stack<int>();
         for (int start = 0; start < count; start++)
         {

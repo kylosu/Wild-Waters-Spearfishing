@@ -12,6 +12,9 @@ internal sealed class BridgeFeature
 
     private BridgeFeature(string name) => Name = name;
 
+    // A feature that is off because its mod is not loaded: nothing is looked up and nothing is logged.
+    public static BridgeFeature Absent(string name) => new(name);
+
     // `resolve` looks up everything the feature needs and returns null on success, or a description of what is missing.
     // `mod` names the mod it reads, for the warning: Waves unless told otherwise. `advice` replaces the warning's closing
     // sentence, for a feature whose failure means the player runs too old a version. A feature that `requires` another one is

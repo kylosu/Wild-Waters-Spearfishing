@@ -30,7 +30,7 @@ public class WorkGiver_CullUrchins : WorkGiver_Scanner
     public override PathEndMode PathEndMode => PathEndMode.OnCell;
 
     public override bool ShouldSkip(Pawn pawn, bool forced = false) =>
-        !FishStockManagement.On || !WavesBridge.SwimmingOn || (MapComponent_FishStock.Of(pawn.Map)?.BarrenCellCount ?? 0) == 0 ||
+        !FishStockManagement.On || !WavesBridge.SpearfishingAvailable || (MapComponent_FishStock.Of(pawn.Map)?.BarrenCellCount ?? 0) == 0 ||
         !SpearfishingUtility.RestedForATrip(pawn) || DiveSafety.TooColdToStart(pawn);
 
     // A copy, so a cull finishing elsewhere while the scan runs doesn't change the set being read.

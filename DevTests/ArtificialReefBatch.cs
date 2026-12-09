@@ -19,7 +19,7 @@ namespace Spearfishing.DevTests;
 // cell and a river cell on land for the refusals. Waves' water temperature is held warm so the constructor's swim is not cut
 // short by cold. Most of the 15 days pass through CompArtificialReef.Advance, which the long tick calls; the last stretch and
 // the management checks run on the real long tick.
-public class ArtificialReefBatch : Batch
+public class ArtificialReefBatch : Batch, INeedsWaves
 {
     private const int Width = 18, Height = 11, Land = 4, BuildLimit = 20000, LongTick = 2000;
     private const float WarmSea = 20f;

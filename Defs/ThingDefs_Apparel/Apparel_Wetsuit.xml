@@ -2,7 +2,7 @@
 <Defs>
   <!-- A medieval wetsuit of close-fitting leather. On the skin layer over torso, shoulders, arms and legs, so it takes the place
        of a shirt and trousers and goes under any jacket, parka or armour. Waves ignores clothing warmth in the water, so the
-       suit keeps a diver warm through Waves' own Waves_WaterInsulation stat, which lowers Waves' water cold limit by that many
+       suit keeps a diver warm through Waves' own Waves_WaterInsulation stat (added by Patches/Waves_GearStats.xml when Waves is loaded), which lowers Waves' water cold limit by that many
        degrees. On land it insulates like a thin leather shirt; that warmth, like every garment's, counts for nothing in the sea. -->
   <ThingDef ParentName="ApparelMakeableBase">
     <defName>Spearfishing_BasicWetsuit</defName>
@@ -27,9 +27,6 @@
       <StuffEffectMultiplierInsulation_Heat>0</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>3</EquipDelay>
     </statBases>
-    <equippedStatOffsets>
-      <Waves_WaterInsulation>10</Waves_WaterInsulation>
-    </equippedStatOffsets>
     <thingCategories>
       <li>ApparelMisc</li>
     </thingCategories>

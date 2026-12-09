@@ -48,7 +48,7 @@ public static class FryRelease
     {
         TerrainDef terrain = cell.IsValid && cell.InBounds(map) ? cell.GetTerrain(map) : null;
         if (WavesBridge.IsSea(terrain)) return "Spearfishing_WaterSea".Translate();
-        if (terrain == TerrainDefOf.WaterMovingChestDeep) return "Spearfishing_WaterRiver".Translate();
+        if (WavesBridge.IsRiver(terrain)) return "Spearfishing_WaterRiver".Translate();
         return "Spearfishing_WaterLake".Translate();
     }
 

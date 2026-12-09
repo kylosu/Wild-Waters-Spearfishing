@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+  <!-- Waves' stats on the fins and wetsuits (ADR 0011), added only when RimWorld: Waves is loaded so that no def names a stat
+       that does not exist. Fins: Rest drains in deep water at Waves' rate divided by 1 plus this (1.25, 1.4 and 1.5 with the
+       fins). Wetsuits: Waves' water insulation lowers its water cold limit by that many degrees. -->
+  <Operation Class="PatchOperationFindMod">
+    <mods>
+      <li>RimWorld: Waves</li>
+    </mods>
+    <match Class="PatchOperationSequence">
+      <operations>
+        <li Class="PatchOperationAdd">
+          <xpath>Defs/ThingDef[defName="Spearfishing_WoodenFins"]/equippedStatOffsets</xpath>
+          <value>
+            <Waves_SwimStamina>0.25</Waves_SwimStamina>
+          </value>
+        </li>
+        <li Class="PatchOperationAdd">
+          <xpath>Defs/ThingDef[defName="Spearfishing_PlasticFins"]/equippedStatOffsets</xpath>
+          <value>
+            <Waves_SwimStamina>0.4</Waves_SwimStamina>
+          </value>
+        </li>
+        <li Class="PatchOperationAdd">
+          <xpath>Defs/ThingDef[defName="Spearfishing_LongCarbonFins"]/equippedStatOffsets</xpath>
+          <value>
+            <Waves_SwimStamina>0.5</Waves_SwimStamina>
+          </value>
+        </li>
+        <li Class="PatchOperationAdd">
+          <xpath>Defs/ThingDef[defName="Spearfishing_BasicWetsuit"]</xpath>
+          <value>
+            <equippedStatOffsets>
+              <Waves_WaterInsulation>10</Waves_WaterInsulation>
+            </equippedStatOffsets>
+          </value>
+        </li>
+        <li Class="PatchOperationAdd">
+          <xpath>Defs/ThingDef[defName="Spearfishing_NeopreneWetsuit"]</xpath>
+          <value>
+            <equippedStatOffsets>
+              <Waves_WaterInsulation>20</Waves_WaterInsulation>
+            </equippedStatOffsets>
+          </value>
+        </li>
+        <li Class="PatchOperationAdd">
+          <xpath>Defs/ThingDef[defName="Spearfishing_ThermalWetsuit"]</xpath>
+          <value>
+            <equippedStatOffsets>
+              <Waves_WaterInsulation>35</Waves_WaterInsulation>
+            </equippedStatOffsets>
+          </value>
+        </li>
+      </operations>
+    </match>
+  </Operation>
+</Patch>

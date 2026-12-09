@@ -42,6 +42,9 @@ public class Designator_ZoneAdd_Spearfishing : Designator_ZoneAdd
         FishingWaterRefusal.Toxic => "Spearfishing_ZoneRefused_Toxic".Translate(),
         FishingWaterRefusal.Marsh => "Spearfishing_ZoneRefused_Marsh".Translate(),
         FishingWaterRefusal.Cave => "Spearfishing_ZoneRefused_Cave".Translate(),
+        FishingWaterRefusal.TooDeep => (WavesBridge.WavesLoaded
+            ? "Spearfishing_ZoneRefused_TooDeepWavesLoaded"
+            : "Spearfishing_ZoneRefused_TooDeep").Translate(),
         _ => "Spearfishing_ZoneRefused_NotSwimmable".Translate(),
     };
 

@@ -20,9 +20,11 @@ public sealed class ModHarness : HarnessSettings
     // Every batch ends with a screenshot of its map (MapScreenshot).
     public override IEnumerable<Batch> CreateBatches() => Batches().Select(b => (Batch)new MapScreenshot(b));
 
-    private static IEnumerable<Batch> Batches() => new Batch[] { new ZoneBatch(), new ReefBatch(), new FinsBatch(), new TripBatch(), new CatchRateBatch(), new ReefGenBatch(), new OdysseyBatch(), new ExitsBatch(), new WideZoneBatch(), new VisualsBatch(), new VisualsSlowBatch(), new GearBatch(), new BuoyBatch(), new WetsuitBatch(), new DiveKitBatch(), new OrderBatch(), new HygieneBatch(), new RecreationBatch(), new FreshwaterBatch(), new PerformanceBatch(), new SaveRemovalBatch(), new SoundsBatch(), new SharkBatch(), new RestorationBatch(), new HatcheryBatch(), new ArtificialReefBatch(), new ThreatsBatch(), new PredatorsBatch(), new SurfBatch(),
+    private static IEnumerable<Batch> Batches() => new Batch[] { new ZoneBatch(), new ReefBatch(), new FinsBatch(), new TripBatch(), new CatchRateBatch(), new ReefGenBatch(), new OdysseyBatch(), new ExitsBatch(), new WideZoneBatch(), new VisualsBatch(), new VisualsSlowBatch(), new GearBatch(), new BuoyBatch(), new WetsuitBatch(), new DiveKitBatch(), new OrderBatch(), new HygieneBatch(), new RecreationBatch(), new FreshwaterBatch(), new PerformanceBatch(), new SaveRemovalBatch(), new SoundsBatch(), new SharkBatch(), new RestorationBatch(), new HatcheryBatch(), new ArtificialReefBatch(), new ThreatsBatch(), new PredatorsBatch(), new SurfBatch(), new HooksBatch(),
+        // The targeted perf.* cases for the shared perf recipe (timed hot paths, no Dubs): not in run-all.
+        new PatchPerfBatch(),
         // Each runs only under its own mod set (--mods), whose settings simulate missing Waves targets, so none is in run-all.
-        new WavesNoSeaBatch(), new WavesNoSwimmingSettingBatch(), new WavesNoHooksBatch(), new WavesNoApiBatch(), new WavesNoSurfBatch(), new WavesOldLivingWatersBatch(),
+        new WavesNoSeaBatch(), new WavesNoSwimmingSettingBatch(), new WavesNoHooksBatch(), new WavesNoApiBatch(), new WavesNoSurfBatch(), new WavesOldLivingWatersBatch(), new NoWavesBatch(), new NoMoreWaterwalkingBatch(),
         // Needs Living Waters loaded (--mods living-waters).
         new LivingWatersBatch(),
         // Horizon-edge ticket 01: its Endless Horizon cases run with --mods endless-horizon, its case without it in run-all.
@@ -32,8 +34,13 @@ public sealed class ModHarness : HarnessSettings
         // Ticket 31's promo director: not in run-all; filmed by tools/spear_test.py promo.
         new PromoBatch(), new PromoBatch("shoals", PromoBatch.ShoalShots), new PromoBatch("kelp"), new PromoBatch("surf"),
         new PromoBatch(PromoBatch.SurfClipShot),
+        // A release look-and-feel check on a generated coast, filmed under each water mod's set (Waves, Realistic Water, No More
+        // Waterwalking): not in run-all.
+        new PromoBatch(PromoBatch.FeelName, PromoBatch.FeelShots),
         // Readability ticket 01's stringer clip for the devlog: not in run-all or the full promo.
         new PromoBatch("stringer"),
+        // The Workshop preview GIF's background (tools/render_preview_gif.py): not in run-all or the full promo.
+        new PromoBatch(PromoBatch.PreviewShot),
         // The gear tiers look check (stills and a shark clip for the user's approval): not in run-all.
         new GearLookBatch(), new GearLookBatch(speargunsOnly: true),
         // Ticket 43's urchin barren look check (stills of the deployed art and any candidates): not in run-all.
@@ -56,6 +63,9 @@ public sealed class ModHarness : HarnessSettings
         new StringerLookBatch() }.Concat(PromoBatch.AllShots.Select(s => new PromoBatch(s)));
     // Frames the promo's shots (PromoCamera does nothing unless a promo shot has set a target).
     public override void OnFrame() => PromoCamera.Frame();
+    // The shared perf batch's colony: a generated coast, empty with SPEAR_PERF_EMPTY=1, else zones and divers on their trips.
+    public override IEnumerable<Wait> PerfSetup(BatchContext context) => PerfColony.Build(context);
+    public override void OnBatchEnd() => PerfColony.ClearTemperature();
     // Pawn facing under the paused runner is the shared harness's job (Runner.UpdateRotations after each tick, ticket 33).
     public override void MaintainSetup(BatchContext context)
     {
@@ -64,5 +74,5 @@ public sealed class ModHarness : HarnessSettings
         if (!SharkBatch.Active) SharkEncounter.ForcedChance = 0f;
     }
 
-    public override IEnumerable<string> RunAll => new[] { "spearfishing-zone", "spearfishing-reef", "spearfishing-fins", "spearfishing-trip", "spearfishing-catch-rate", "spearfishing-reefgen", "spearfishing-exits", "spearfishing-wide-zone", "spearfishing-visuals", "spearfishing-visuals-slow", "spearfishing-gear", "spearfishing-buoy", "spearfishing-wetsuit", "spearfishing-dive-kit", "spearfishing-order", "spearfishing-hygiene", "spearfishing-recreation", "spearfishing-freshwater", "spearfishing-performance", "spearfishing-save-removal", "spearfishing-sounds", "spearfishing-shark", "spearfishing-restoration", "spearfishing-hatchery", "spearfishing-artificial-reef", "spearfishing-threats", "spearfishing-predators", "spearfishing-surf", "spearfishing-horizon" };
+    public override IEnumerable<string> RunAll => new[] { "spearfishing-zone", "spearfishing-reef", "spearfishing-fins", "spearfishing-trip", "spearfishing-catch-rate", "spearfishing-reefgen", "spearfishing-exits", "spearfishing-wide-zone", "spearfishing-visuals", "spearfishing-visuals-slow", "spearfishing-gear", "spearfishing-buoy", "spearfishing-wetsuit", "spearfishing-dive-kit", "spearfishing-order", "spearfishing-hygiene", "spearfishing-recreation", "spearfishing-freshwater", "spearfishing-performance", "spearfishing-save-removal", "spearfishing-sounds", "spearfishing-shark", "spearfishing-restoration", "spearfishing-hatchery", "spearfishing-artificial-reef", "spearfishing-threats", "spearfishing-predators", "spearfishing-surf", "spearfishing-horizon", "spearfishing-hooks" };
 }

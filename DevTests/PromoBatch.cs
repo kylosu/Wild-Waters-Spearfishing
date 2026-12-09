@@ -41,7 +41,7 @@ public sealed class PromoBatch : Batch
 
     // Shots on the cold kelp coast; freshwater, surf and the surf clip have maps of their own, and every other shot is on
     // the temperate coast.
-    private static readonly string[] ColdShots = { "kelp", "wetsuit", "urchins", "seafloor" };
+    private static readonly string[] ColdShots = { "kelp", "wetsuit", "urchins", "seafloor", PreviewShot };
     private static bool OnSea(string shot) => shot is not ("freshwater" or "surf" or SurfClipShot) && !ColdShots.Contains(shot); // not translated
     // Sea shots that take a scene of their own along the coast (the shark shot finds deep ocean instead).
     private static bool TakesSeaSpot(string shot) => OnSea(shot) && shot is not ("shark" or "edge"); // not translated
@@ -71,7 +71,21 @@ public sealed class PromoBatch : Batch
         this.shots = shots;
     }
 
-    private string[] Shots => shots;
+    // The release look-and-feel check ("spearfishing-promo-feel"): the sea shots that work in every water mode, filmed on a
+    // generated coast under the Waves, Realistic Water and No More Waterwalking sets. It runs without Waves, so the water is
+    // held warm only when Waves is loaded, soft surf is required only then, and the shark shot is left out where no deep
+    // ocean is fishing water (shallow-water mode without No More Waterwalking).
+    public const string FeelName = "feel"; // not translated
+    public static readonly string[] FeelShots = { "diver", "snorkeler", "shoal", "shark" };
+    private static bool WavesLoaded => ModsConfig.IsActive("patrickschwarzer.waves"); // not translated
+    private static bool DeepSeaFished => WavesLoaded || ModsConfig.IsActive(NoMoreWaterwalkingCompat.PackageId);
+
+    private string[] Shots => name == FeelName && !DeepSeaFished ? shots.Where(s => s != "shark").ToArray() : shots; // not translated
+
+    private static void HoldWater(float? celsius)
+    {
+        if (TestTemperature != null) TestTemperature.SetValue(null, celsius);
+    }
 
     public override string Id => name == null ? "spearfishing-promo" : "spearfishing-promo-" + name; // not translated
     public override bool IsShowcase => true;
@@ -85,7 +99,9 @@ public sealed class PromoBatch : Batch
     // Soft surf ticket 05's before/after clip for Discord: only the ocean, filmed twice with one scripted camera move.
     public const string SurfClipShot = "surf-clip"; // not translated
 
-    private static System.Reflection.FieldInfo TestTemperature => AccessTools.Field("RimWorldWaves.Swimming:TestTemperature"); // not translated
+    // Looked up through the type: without Waves, AccessTools.Field("Type:field") throws instead of returning null.
+    private static System.Reflection.FieldInfo TestTemperature =>
+        AccessTools.TypeByName("RimWorldWaves.Swimming") is { } swimming ? AccessTools.Field(swimming, "TestTemperature") : null; // not translated
 
     private static double Now() => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
@@ -115,6 +131,8 @@ public sealed class PromoBatch : Batch
         // The water cell the scene was found around.
         public IntVec3 Anchor;
         public List<IntVec3> Water;
+        // The preview shot's framing: the action's share of the frame's height from the bottom.
+        public float FrameUp = 0.5f;
         public CellRect Bounds => CellRect.FromLimits(Math.Min(Shore.x, Water.Min(c => c.x)), Math.Min(Shore.z, Water.Min(c => c.z)),
             Math.Max(Shore.x, Water.Max(c => c.x)), Math.Max(Shore.z, Water.Max(c => c.z)));
     }
@@ -123,7 +141,9 @@ public sealed class PromoBatch : Batch
     {
         var home = ctx.Map;
         var filmed = new List<Shot>();
-        if (TestTemperature == null)
+        // The feel check and the preview shot are also filmed without Waves (the Workshop page's water-mod comparison), so only
+        // the other shots need Waves' test temperature.
+        if (TestTemperature == null && (WavesLoaded || (name != FeelName && name != PreviewShot)))
         {
             Kit.SkipRemaining(ctx, this, "Waves' Swimming.TestTemperature was not found", CoverageReasons.Blocked); // not translated
             yield break;
@@ -146,7 +166,7 @@ public sealed class PromoBatch : Batch
         try
         {
             Find.PlaySettings.showZones = false;
-            TestTemperature.SetValue(null, WarmWater);
+            HoldWater(WarmWater);
             // The hatchery, artificial reef and both threats need fish stock management and their switches on.
             ManagementGate.Set(true);
             ThreatEvents.Set(ThreatKind.Urchins, true);
@@ -168,7 +188,7 @@ public sealed class PromoBatch : Batch
                 // Waves builds its shore field when the map is drawn; shallow sea is swimmable only after that.
                 yield return Wait.Frames(10);
                 // The diver's scene sits nearer the shore, in shallower water, so its catches show (ticket 46, round 2).
-                seaSpots = SeaSpots(ctx, seaMap, Math.Max(1, Shots.Count(TakesSeaSpot)), shallowFirst: Shots.FirstOrDefault(TakesSeaSpot) == "diver"); // not translated
+                seaSpots = SeaSpots(ctx, seaMap, Math.Max(1, Shots.Count(TakesSeaSpot)), shallowFirst: Shots.FirstOrDefault(TakesSeaSpot) is "diver" or PreviewShot); // not translated
                 if (seaSpots.Count == 0) throw new SetupException("no swimmable sea near the shore on the coastal map"); // not translated
                 if (Shots.Contains("shark")) deep = DeepSpot(ctx, seaMap); // not translated
             }
@@ -236,8 +256,10 @@ public sealed class PromoBatch : Batch
                 // surf shots set soft surf themselves and keep the whole frame.
                 bool gallery = AllShots.Contains(name);
                 PromoCamera.CropShare = gallery ? PromoCrop : 1f;
-                if (gallery) SoftSurf.SetForSession(true);
-                s.NeedsSoftSurf = gallery;
+                // Soft surf draws over Waves' veil, so without Waves there is none to require.
+                bool surfed = gallery || name == PreviewShot;
+                if (surfed && WavesLoaded) SoftSurf.SetForSession(true);
+                s.NeedsSoftSurf = surfed && WavesLoaded;
                 // The clip sets its own date and hour; Prepare would move it to the next morning.
                 if (name != SurfClipShot) Prepare(ctx);
                 var spot = TakesSeaSpot(name) ? seaSpots[next++ % seaSpots.Count] : null;
@@ -262,6 +284,7 @@ public sealed class PromoBatch : Batch
                     "surf" => Surf(ctx, s, surf, surfFrame), // not translated
                     SurfClipShot => SurfClip(ctx, s, clipPlan),
                     "stringer" => Stringer(ctx, s, spot), // not translated
+                    PreviewShot => Preview(ctx, s, PreviewSpot(ctx, kelpMap)),
                     _ => Gear(ctx, s, spot),
                 };
                 foreach (var w in waits) yield return w;
@@ -269,8 +292,8 @@ public sealed class PromoBatch : Batch
                 PromoCamera.Stop();
                 SharkBatch.Active = false;
                 SharkEncounter.ForcedChance = 0f;
-                TestTemperature.SetValue(null, WarmWater);
-                if (gallery && !s.SoftSurfApplied && s.Problem == null) s.Problem = "soft surf was not drawing when the shot started"; // not translated
+                HoldWater(WarmWater);
+                if (s.NeedsSoftSurf && !s.SoftSurfApplied && s.Problem == null) s.Problem = "soft surf was not drawing when the shot started"; // not translated
                 filmed.Add(s);
                 var shotMap = Find.CurrentMap;
                 ctx.Begin(CaseId(name))
@@ -287,7 +310,7 @@ public sealed class PromoBatch : Batch
         {
             harmony.UnpatchAll(harmony.Id);
             SoundLog.Stop();
-            TestTemperature.SetValue(null, null);
+            HoldWater(null);
             SharkBatch.Active = false;
             SharkEncounter.ForcedChance = 0f;
             ManagementGate.Set(managementBefore);
@@ -556,6 +579,10 @@ public sealed class PromoBatch : Batch
             return reached.Where(c => Wade(c) <= narrowest + 4).ToList();
         }
         var candidates = Candidates((SwimOutMin + SwimOutMax + 1) / 2);
+        // In shallow-water mode the fishing water is only the shallow band between the beach and deep ocean, often too narrow
+        // to reach 6 cells in from both; every scene then sits in the shallow range.
+        bool shallowOnly = candidates.Count == 0;
+        if (shallowOnly) candidates = Candidates((ShallowSwimMin + ShallowSwimMax) / 2);
         var anchors = new List<IntVec3>();
         // The first scene (the diver's) on the narrowest wade near the centre.
         var first = shallowFirst ? Candidates((ShallowSwimMin + ShallowSwimMax) / 2) : candidates;
@@ -567,13 +594,13 @@ public sealed class PromoBatch : Batch
             if (anchors.Count > 0 && anchors.Min(a => a.DistanceTo(best)) < ZoneRadius * 2) break;
             anchors.Add(best);
         }
-        var scenes = anchors.Select((a, i) => (a, s: shallowFirst && i == 0
+        var scenes = anchors.Select((a, i) => (a, s: shallowOnly || (shallowFirst && i == 0)
                 ? MakeSpot(map, a, from, c => Fish(c) && Off(c) > 0 && Swim(c) is >= ShallowSwimMin and <= ShallowSwimMax)
                 : MakeSpot(map, a, from, c => Fish(c) && Off(c) > 0 && Swim(c) is >= SwimOutMin and <= SwimOutMax)))
             .Where(p => p.s != null).ToList();
         var spots = scenes.Select(p => p.s).ToList();
         ctx.Setup($"Developer found {spots.Count} sea scene(s) along the coast, zoned {SwimOutMin} to {SwimOutMax} swim cells out" +
-                  (shallowFirst ? $" ({ShallowSwimMin} to {ShallowSwimMax} for the first)" : "") + ", away from rock where possible: " +
+                  (shallowOnly ? $" (none found, so {ShallowSwimMin} to {ShallowSwimMax} for all)" : shallowFirst ? $" ({ShallowSwimMin} to {ShallowSwimMax} for the first)" : "") + ", away from rock where possible: " +
                   string.Join("; ", scenes.Select(p => $"shore {p.s.Shore}, wade {Wade(p.a)} cells, {p.s.Water.Count} water cells, {(Rocky(p.a) ? "rock" : "no rock")} near"))); // not translated
         return spots;
     }
@@ -654,6 +681,10 @@ public sealed class PromoBatch : Batch
         }
         map.weatherManager.curWeather = map.weatherManager.lastWeather = WeatherDefOf.Clear;
         map.weatherDecider.DisableRainFor(GenDate.TicksPerDay);
+        // The wind is worked out each tick from the clock, and Waves sets its surf's strength from it each frame, unsmoothed.
+        // Left stale, the first tick of the shot moved the wind to the new hour's and the rollers changed strength in one
+        // frame, 0.8 s into the preview shot (run 20261208-215011).
+        map.windManager.WindManagerTick();
         ctx.Setup($"Developer cleared earlier shots' pawns and zones, set the time to {GenLocalDate.HourOfDay(map)}:00 if outside 10-13, and the weather to clear"); // not translated
     }
 
@@ -1473,6 +1504,150 @@ public sealed class PromoBatch : Batch
         foreach (var w in Scripted(s, new[] { (0.0, centre - drift, size), (SeafloorSeconds, centre + drift, size) }, "seafloor", SeafloorSeconds)) // not translated
             yield return w;
     }
+
+    // The Workshop preview GIF's background (the user, 2026-12-08): a diver in a glass mask wades in from the shore and dives,
+    // the shoals round them, under a fixed camera closer than the game's closest zoom: the GIF is small, and at the closest
+    // zoom (size 11) the diver was about 10 pixels high in it (first run, 2026-12-08). The camera's size floor is lowered for
+    // the shot and restored after. The shore and the dive sit in the frame's left sixth, clear of the title art drawn over the
+    // middle (tools/render_preview_gif.py), and the zone is small so the dive stays there. The work progress bar is hidden
+    // for the shot. Marks "wade", "swim" and "submerged".
+    public const string PreviewShot = "preview"; // not translated
+    private const float PreviewZoneRadius = 2.5f, PreviewLeft = 0.15f, PreviewSize = 6f;
+    private const double PreviewTail = 5.0;
+
+    // The preview's scene on the cold coast: a swimmable cell whose nearest dry ground is 3 to 6 cells away, so the wade and
+    // the dive both fit the frame's left, picked for the most water on screen in a frame with no natural rock and at most a
+    // quarter land. The user asked for kelp but not rock (2026-12-08); on seeds 1 and 2 no frame near shore had both, so the
+    // shot paints its kelp in (PaintPreviewKelp) instead of looking for it.
+    private static Spot PreviewSpot(BatchContext ctx, Map map)
+    {
+        // Shallow sea only, which is fishing water with or without Waves, so the takes under Waves, Realistic Water and no water
+        // mod frame the same spot and zone (the water-mod comparison and the preview's wave transition line them up).
+        bool Fish(IntVec3 c) => c.InBounds(map) && !c.InNoZoneEdgeArea(map) && WavesBridge.IsSwimmableFishingWater(map, c) && c.GetTerrain(map) == TerrainDefOf.WaterOceanShallow;
+        bool Dry(IntVec3 c) => c.InBounds(map) && c.Standable(map) && !c.GetTerrain(map).IsWater;
+        IntVec3 anchor = IntVec3.Invalid, shore = IntVec3.Invalid;
+        int best = int.MinValue;
+        float bestUp = 0.5f;
+        // SPEAR_PREVIEW_SPOT=anchorX,anchorZ,shoreX,shoreZ,up pins the spot: with Waves the pick moved 6 cells from the one
+        // Realistic Water and no water mod made on seed 1 (2026-12-09), which breaks the takes' line-up.
+        if (Environment.GetEnvironmentVariable("SPEAR_PREVIEW_SPOT") is { Length: > 0 } pin) // not translated
+        {
+            var v = pin.Split(',').Select(p => float.Parse(p, CultureInfo.InvariantCulture)).ToArray();
+            anchor = new IntVec3((int)v[0], 0, (int)v[1]);
+            shore = new IntVec3((int)v[2], 0, (int)v[3]);
+            bestUp = v[4];
+            best = 0;
+        }
+        foreach (var c in best == 0 ? Enumerable.Empty<IntVec3>() : map.AllCells)
+        {
+            if (c.x % 2 != 0 || c.z % 2 != 0 || !Fish(c)) continue;
+            var dry = GenRadial.RadialCellsAround(c, 6f, false).FirstOrDefault(Dry);
+            if (!dry.IsValid || dry == default || c.DistanceTo(dry) < 3f) continue;
+            foreach (float up in PreviewUps)
+            {
+                var rect = PreviewFrame(dry, c, up, out _);
+                if (rect.minX < 0 || rect.minZ < 0 || rect.maxX >= map.Size.x || rect.maxZ >= map.Size.z) continue;
+                // The diver's start and dive inside the frame's left, clear of the title across the top and of the frame's
+                // edges: run 20261208-214637 started the diver half below the frame and dived at its left edge.
+                float Height(IntVec3 v) => (v.z + 0.5f - rect.minZ) / rect.Height;
+                float Across(IntVec3 v) => (v.x + 0.5f - rect.minX) / rect.Width;
+                if (Mathf.Max(Height(dry), Height(c)) > PreviewBelowTitle || Mathf.Min(Height(dry), Height(c)) < 0.18f) continue;
+                if (Mathf.Min(Across(dry), Across(c)) < 0.12f || Mathf.Max(Across(dry), Across(c)) > 0.28f) continue;
+                int sea = 0, land = 0;
+                bool rock = false;
+                foreach (var r in rect.Cells)
+                {
+                    if (r.GetEdifice(map) is { def.building.isNaturalRock: true }) { rock = true; break; }
+                    if (r.GetTerrain(map).IsWater) sea++;
+                    else land++;
+                }
+                if (rock || land > rect.Area / 4) continue;
+                if (sea > best) { best = sea; bestUp = up; anchor = c; shore = dry; }
+            }
+        }
+        if (!anchor.IsValid) throw new SetupException("no rock-free frame of swimmable water 3 to 6 cells off the cold coast's shore"); // not translated
+        var water = GenRadial.RadialCellsAround(anchor, PreviewZoneRadius, true).Where(Fish).ToList();
+        var frame = PreviewFrame(shore, anchor, bestUp, out _);
+        ctx.Setup($"Developer picked the dive cell {anchor}, {anchor.DistanceTo(shore):0.#} cells from shore {shore}, framed {bestUp:P0} up: {best} water cells of {frame.Area} in frame {frame}"); // not translated
+        return new Spot { Map = map, Shore = shore, Anchor = anchor, Water = water, FrameUp = bestUp };
+    }
+
+    // Lays brown kelp, the cold coast's own kind, on the bare sea floor in and round the preview's frame, in patches from
+    // Perlin noise and not within 2 cells of dry ground, then rebuilds the map's meshes so it shows and sways from the first
+    // frame. Reef stays as generated. The map is only used for this shot, so nothing is put back.
+    private static void PaintPreviewKelp(BatchContext ctx, Map map, CellRect frame)
+    {
+        var floor = MapComponent_FishStock.Of(map);
+        bool Dry(IntVec3 c) => c.InBounds(map) && !c.GetTerrain(map).IsWater;
+        int painted = 0;
+        foreach (var c in frame.ExpandedBy(3).ClipInsideMap(map).Cells)
+        {
+            if (!c.GetTerrain(map).IsWater || !WavesBridge.IsSea(c.GetTerrain(map)) || floor.MarkAt(c) != FloorMark.Bare) continue;
+            if (GenRadial.RadialCellsAround(c, 2f, true).Any(Dry)) continue;
+            if (Mathf.PerlinNoise(c.x * PreviewKelpScale + 17.3f, c.z * PreviewKelpScale + 41.9f) < PreviewKelpCut) continue;
+            floor.SetMark(c, FloorMark.KelpBrown);
+            painted++;
+        }
+        map.mapDrawer.RegenerateEverythingNow();
+        ctx.Setup($"Developer painted brown kelp on {painted} bare sea floor cells round the frame {frame} and rebuilt the map's meshes"); // not translated
+    }
+
+    private const float PreviewKelpScale = 0.22f, PreviewKelpCut = 0.45f;
+
+    // Where the action may sit up the frame, as a share of its height from the bottom, so the frame can reach out over the sea
+    // past the shore; the title covers the frame above PreviewBelowTitle.
+    private static readonly float[] PreviewUps = { 0.2f, 0.35f, 0.5f };
+    private const float PreviewBelowTitle = 0.68f;
+
+    // The preview's fixed frame at size PreviewSize: the middle of the shore and the dive cell at PreviewLeft of the width from
+    // the left edge and `up` of the height from the bottom.
+    private static CellRect PreviewFrame(IntVec3 shore, IntVec3 dive, float up, out Vector3 centre)
+    {
+        float halfX = PreviewSize * Find.Camera.aspect, halfZ = PreviewSize;
+        var action = (shore.ToVector3Shifted() + dive.ToVector3Shifted()) / 2f;
+        centre = new Vector3(action.x + (0.5f - PreviewLeft) * 2f * halfX, 0f, action.z + (0.5f - up) * 2f * halfZ);
+        return CellRect.FromLimits(Mathf.FloorToInt(centre.x - halfX), Mathf.FloorToInt(centre.z - halfZ), Mathf.FloorToInt(centre.x + halfX), Mathf.FloorToInt(centre.z + halfZ));
+    }
+
+    private IEnumerable<Wait> Preview(BatchContext ctx, Shot s, Spot spot)
+    {
+        var map = ctx.Map;
+        var diver = Diver(ctx, spot.Shore, SpearfishingDefOf.Spearfishing_PoleSpear, DiveGearDefOf.Spearfishing_GlassMask);
+        var near = spot.Anchor;
+        if (Zone(ctx, spot.Water) == null) { s.Problem = "no zone"; yield break; } // not translated
+        PaintPreviewKelp(ctx, map, PreviewFrame(spot.Shore, spot.Anchor, spot.FrameUp, out _));
+        var config = Find.CameraDriver.config;
+        var sizeRange = config.sizeRange;
+        float size = PreviewSize;
+        PreviewFrame(spot.Shore, near, spot.FrameUp, out var centre);
+        var quiet = new Harmony(Harness.Settings.HarmonyId + ".promo-preview"); // not translated
+        try
+        {
+            config.sizeRange = new FloatRange(size, sizeRange.max);
+            PromoCamera.At(centre, size);
+            ctx.Setup($"Developer lowered the camera's closest size from {sizeRange.min:0.#} to {size:0.#} and framed shore {spot.Shore} and the zone's nearest cell {near} at {PreviewLeft:P0} from the left"); // not translated
+            quiet.Patch(AccessTools.Method(typeof(MoteProgressBar), "DrawAt"), prefix: new HarmonyMethod(typeof(PromoBatch), nameof(SkipDraw))); // not translated
+            ctx.Setup("Developer hid the work progress bar"); // not translated
+            foreach (var w in Settle(s)) yield return w;
+            void Watch()
+            {
+                if (!SpearfishingUtility.IsDryLand(map, diver.Position)) s.Mark("wade"); // not translated
+                if (diver.Swimming) s.Mark("swim"); // not translated
+                if (diver.jobs.curDriver is JobDriver_DiveTrip { Submerged: true }) s.Mark("submerged"); // not translated
+            }
+            foreach (var w in Film(s, () => s.Has("submerged"), 3000, Kit.All(Watch, HoldRestedAndWarm(diver)), PreviewTail)) yield return w; // not translated
+            if (!s.Has("submerged")) s.Problem = "the diver never dived"; // not translated
+        }
+        finally
+        {
+            quiet.UnpatchAll(quiet.Id);
+            PromoCamera.Stop();
+            config.sizeRange = sizeRange;
+            diver.workSettings.SetPriority(SpearfishingDefOf.Spearfishing, 0);
+        }
+    }
+
+    private static bool SkipDraw() => false;
 
     // Fish shoaling round a diver on the swim out and the first dives, the camera following at the closest zoom. Marks as
     // the diver shot does.

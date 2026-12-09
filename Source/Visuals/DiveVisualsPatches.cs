@@ -6,7 +6,7 @@ namespace Spearfishing;
 
 // Hides a diver's body, apparel, spear and shadow while under the water, for every draw phase so the pawn is skipped
 // consistently. The name label and the dive's progress bar are drawn elsewhere and stay, so the player can still find them.
-[HarmonyPatch(typeof(Pawn), nameof(Pawn.DynamicDrawPhaseAt))]
+// Attached only while a sea trip runs (SeaTripHooks).
 internal static class Patch_Pawn_DynamicDrawPhaseAt
 {
     private static bool Prefix(Pawn __instance) => !DiveVisuals.Hides(__instance);
@@ -21,7 +21,7 @@ internal static class Patch_Pawn_DynamicDrawPhaseAt
 // The back of the head is the north view, but a pawn travelling east drawn facing north reads as sliding sideways (the
 // user's report on 2026-11-16), so the whole draw is turned about the pawn's centre to the way it travels: the north view
 // turned by the heading, with north at 0 and clockwise like Rot4's angles.
-[HarmonyPatch(typeof(PawnRenderer), "GetDrawParms")]
+// Attached only while a sea trip runs (SeaTripHooks).
 internal static class Patch_PawnRenderer_GetDrawParms
 {
     private const PawnRenderFlags OffMap = PawnRenderFlags.Portrait | PawnRenderFlags.Cache | PawnRenderFlags.Statue;
@@ -41,7 +41,7 @@ internal static class Patch_PawnRenderer_GetDrawParms
 // turned matrix never reaches it, so face down (forced north) it was one fixed carry pose just south of the body's centre,
 // where the sunk head is drawn, and face up the 4-way carry pose over the sunk head. Only the carry pose is replaced:
 // aiming, a carried thing and the worn apparel extras are drawn as the game draws them.
-[HarmonyPatch(typeof(PawnRenderUtility), nameof(PawnRenderUtility.DrawCarriedWeapon))]
+// Attached only while a sea trip runs (SeaTripHooks).
 internal static class Patch_PawnRenderUtility_DrawCarriedWeapon
 {
     private static bool Prefix(ThingWithComps weapon, Vector3 drawPos) =>

@@ -56,6 +56,12 @@ public partial class ThreatsBatch
             yield break;
         }
         var map = ctx.Map;
+        // Asked before TestTemperature: Harmony's field lookup throws, rather than returning null, when Waves' type is absent.
+        if (!MapScreenshot.WavesLoaded)
+        {
+            foreach (string id in AfterUrchinSegment) ctx.Begin(id).NotApplicable(MapScreenshot.NeedsWavesReason);
+            yield break;
+        }
         if (TestTemperature == null)
         {
             foreach (string id in AfterUrchinSegment) ctx.Begin(id).SetupFailed("Waves' Swimming.TestTemperature was not found");

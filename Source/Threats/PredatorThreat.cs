@@ -13,17 +13,30 @@ public sealed class PredatorThreat : ThreatEvent
 
     public override bool SwitchOn => SpearfishingMod.Settings == null || SpearfishingMod.Settings.invasivePredatorEvents;
 
-    // A random cell of fishing water, so a body is picked in proportion to its size.
+    // A random cell of a body that can hold a spearfishing zone, so a body is picked in proportion to its size. Only spearfishing
+    // culls predators, so a body with no swimmable fishing water (a shallow-only creek with Waves swimming, a deep-only lake
+    // without it) would hold an outbreak that never ends.
     public override bool TryFindTarget(Map map, out IntVec3 cell)
     {
         cell = IntVec3.Invalid;
         MapComponent_FishStock fishStock = MapComponent_FishStock.Of(map);
         if (fishStock == null || fishStock.Stock.BodyCount == 0) return false;
-        int seen = 0;
         int count = map.cellIndices.NumGridCells;
+        var fishable = new bool[fishStock.Stock.BodyCount];
+        int fishableBodies = 0;
+        for (int i = 0; i < count && fishableBodies < fishable.Length; i++)
+        {
+            int body = fishStock.Stock.BodyAt(i);
+            if (body < 0 || fishable[body] || !WavesBridge.IsSwimmableFishingWater(map, map.cellIndices.IndexToCell(i))) continue;
+            fishable[body] = true;
+            fishableBodies++;
+        }
+        if (fishableBodies == 0) return false;
+        int seen = 0;
         for (int i = 0; i < count; i++)
         {
-            if (fishStock.Stock.BodyAt(i) < 0) continue;
+            int body = fishStock.Stock.BodyAt(i);
+            if (body < 0 || !fishable[body]) continue;
             seen++;
             if (Rand.Range(0, seen) == 0) cell = map.cellIndices.IndexToCell(i);
         }

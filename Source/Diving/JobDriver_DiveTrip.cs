@@ -79,11 +79,15 @@ public abstract class JobDriver_DiveTrip : JobDriver_SeaTrip
     // The diver's own surface rest factor (gear tiers ticket 04): the dry snorkel shortens the rest after each dive.
     private float SurfaceRestFactor() => SpearfishingUtility.SurfaceRestFactor(pawn);
 
+    // The job target that holds the diver itself, so the dive's progress bar is drawn at the pawn.
+    private const TargetIndex DiverInd = TargetIndex.C;
+
     protected override IEnumerable<Toil> MakeNewToils()
     {
         this.FailOn(() => SpearfishingUtility.Spear(pawn) == null);
         // Drafted, interrupted or failed: the catch is not lost.
         AddFinishAction(_ => ReleaseStringer());
+        job.SetTarget(DiverInd, pawn);
         // The stringer drawn on the diver while it holds fish (readability ticket 01). Cosmetic only; again on load.
         StringerDraw.Register(this);
         foreach (Toil toil in base.MakeNewToils()) yield return toil;
@@ -100,7 +104,7 @@ public abstract class JobDriver_DiveTrip : JobDriver_SeaTrip
         yield return dive;
         yield return Surfaced();
         yield return surface;
-        yield return NextMove(dive, headHome);
+        yield return NextMove(swimToSpot, dive, headHome);
     }
 
     protected override IEnumerable<Toil> AshoreToils()
@@ -120,6 +124,7 @@ public abstract class JobDriver_DiveTrip : JobDriver_SeaTrip
         {
             pawn.pather.StopDead();
             ticksUnder = 0;
+            diveFloorSteps = SpearfishingUtility.DiveFloorSteps(Map, pawn.Position);
             // Checked as the shortest dive first: a diver without the Rest or warmth even for that heads home instead.
             int shortest = DiveRules.ShortestDiveTicks(DiveSuccess(), BreathHold());
             toil.defaultDuration = shortest;
@@ -155,7 +160,9 @@ public abstract class JobDriver_DiveTrip : JobDriver_SeaTrip
             // Stalking walks; the swim on, and the swim home, jog again.
             EndStalk();
         });
-        toil.WithProgressBarToilDelay(SpotInd);
+        // The bar follows the diver (and so its shadow), not the dive spot: the diver stalks and swims on from the cell the spot
+        // was set to, and the bar drawn at that cell floated beside empty water.
+        toil.WithProgressBarToilDelay(DiverInd);
         return toil;
     }
 
@@ -226,12 +233,18 @@ public abstract class JobDriver_DiveTrip : JobDriver_SeaTrip
         return toil;
     }
 
-    // Water the diver may swim through under the water: swimmable water in the same zone as the spot.
+    // Water the diver may swim through under the water: swimmable water in the same zone as the spot, never nearer the shore
+    // than the dive went under (water-feel ticket 01).
     private bool InDiveWater(IntVec3 c)
     {
         Zone_Spearfishing zone = Zone;
-        return zone != null && Map.zoneManager.ZoneAt(c) == zone && WavesBridge.IsSwimmableFishingWater(Map, c) && !c.IsForbidden(pawn);
+        return zone != null && Map.zoneManager.ZoneAt(c) == zone && WavesBridge.IsSwimmableFishingWater(Map, c) && !c.IsForbidden(pawn) &&
+               MapComponent_FishStock.ShoreStepsAt(Map, c) >= diveFloorSteps;
     }
+
+    // Unsaved: the fewest steps from shore this dive may swim to, set as it goes under (and 0, no limit, after a load mid-dive
+    // until the next dive).
+    private int diveFloorSteps;
 
     // One catch roll at the cell the diver is swimming through.
     private void CatchRoll()
@@ -272,8 +285,8 @@ public abstract class JobDriver_DiveTrip : JobDriver_SeaTrip
         return toil;
     }
 
-    // Dive again from where the diver surfaced, or head home.
-    private Toil NextMove(Toil dive, Toil headHome)
+    // Dive again from where the diver surfaced, or swim on to deeper water first, or head home.
+    private Toil NextMove(Toil swimToSpot, Toil dive, Toil headHome)
     {
         Toil toil = ToilMaker.MakeToil("NextMove");
         toil.initAction = () =>
@@ -284,7 +297,20 @@ public abstract class JobDriver_DiveTrip : JobDriver_SeaTrip
                 return;
             }
             // The fish stock belongs to the whole body of water (ADR 0013), so no spot is better stocked than another: the
-            // diver dives again from where they surfaced.
+            // diver dives again from where they surfaced, unless that is too near the shore (water-feel ticket 01).
+            Zone_Spearfishing zone = Zone;
+            if (zone != null && !SpearfishingUtility.DeepEnoughToDive(Map, pawn.Position, zone))
+            {
+                IntVec3 deeper = SpearfishingUtility.AffordableSpot(pawn, zone, out _);
+                if (!deeper.IsValid || deeper == pawn.Position)
+                {
+                    JumpToToil(headHome);
+                    return;
+                }
+                job.SetTarget(SpotInd, deeper);
+                JumpToToil(swimToSpot);
+                return;
+            }
             JumpToToil(dive);
         };
         toil.defaultCompleteMode = ToilCompleteMode.Instant;

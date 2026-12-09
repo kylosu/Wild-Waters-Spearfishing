@@ -47,11 +47,23 @@ internal static class KelpSway
 
     // One copy of a finalized kelp submesh per frame of the swell, sharing its vertices, triangles and colours.
     // beyond: the reef beyond the map edge, whose terrain gives the depth of cells past it (null: those cells are skipped).
-    internal static Mesh[] BuildFrames(LayerSubMesh subMesh, Map map, EdgeReefLayout beyond = null)
+    // kept: the frames of the layer's last build, taken off the layer by TakeFrames, with the key they were built for. If this
+    // build would be the same they are returned as they are (key unchanged); otherwise they are destroyed.
+    internal static Mesh[] BuildFrames(LayerSubMesh subMesh, Map map, Mesh[] kept, ref ulong key, EdgeReefLayout beyond = null)
     {
         var verts = subMesh.verts;
         var depthScale = new float[verts.Count];
         for (int i = 0; i < verts.Count; i++) depthScale[i] = Mathf.Lerp(1f, DeepScale, DeepShare(map, verts[i], beyond));
+
+        var fingerprint = new Fingerprint();
+        fingerprint.Add(verts);
+        fingerprint.Add(subMesh.uvs);
+        fingerprint.Add(subMesh.colors);
+        fingerprint.Add(subMesh.tris);
+        fingerprint.Add(depthScale);
+        if (kept != null && fingerprint.Value == key) return kept;
+        DestroyFrames(kept);
+        key = fingerprint.Value;
 
         var frames = new Mesh[Frames];
         var uvs = new Vector3[verts.Count];
@@ -85,12 +97,74 @@ internal static class KelpSway
         foreach (var mesh in frames) layer.subMeshes.Add(new LayerSubMesh(mesh, material) { disabled = true });
     }
 
-    // Removes and destroys frames attached earlier, before the layer clears or rebuilds its sub-meshes.
-    internal static void DetachFrames(SectionLayer layer, Mesh[] frames)
+    // Takes frames attached earlier off the layer, before it clears or rebuilds its sub-meshes, and leaves them alive.
+    internal static void TakeFrames(SectionLayer layer, Mesh[] frames)
     {
         if (frames == null) return;
         layer.subMeshes.RemoveAll(sub => System.Array.IndexOf(frames, sub.mesh) >= 0);
+    }
+
+    // Destroying a frame mesh frees its GPU buffers, and RimWorld 1.7's engine (Waylith) compacts the mesh buffer once enough is
+    // freed at once: every live mesh then misses a frame, seen as kelp and foam vanishing for one frame some seconds after a
+    // regenerate of many layers. Refilling the meshes would not avoid it, since an upload of a changed mesh allocates new buffers
+    // and frees the old ones, so layers keep their frames through a rebuild that comes out the same and destroy only the rest.
+    internal static void DestroyFrames(Mesh[] frames)
+    {
+        if (frames == null) return;
         foreach (var mesh in frames) Object.Destroy(mesh);
+    }
+
+    // Removes and destroys frames attached earlier.
+    internal static void DetachFrames(SectionLayer layer, Mesh[] frames)
+    {
+        TakeFrames(layer, frames);
+        DestroyFrames(frames);
+    }
+
+    // A 64-bit hash of the geometry frames are built from, to tell whether a rebuild came out the same.
+    internal struct Fingerprint
+    {
+        private ulong hash;
+
+        public ulong Value => hash;
+
+        public void Add(int value)
+        {
+            hash = (hash + (uint)value + 0x9E3779B97F4A7C15UL) * 0x100000001B3UL;
+            hash ^= hash >> 29;
+        }
+
+        public void Add(float value) => Add(System.BitConverter.SingleToInt32Bits(value));
+
+        public void Add(float[] values)
+        {
+            Add(values.Length);
+            foreach (var v in values) Add(v);
+        }
+
+        public void Add(System.Collections.Generic.List<float> values)
+        {
+            Add(values.Count);
+            foreach (var v in values) Add(v);
+        }
+
+        public void Add(System.Collections.Generic.List<int> values)
+        {
+            Add(values.Count);
+            foreach (var v in values) Add(v);
+        }
+
+        public void Add(System.Collections.Generic.List<Vector3> values)
+        {
+            Add(values.Count);
+            foreach (var v in values) { Add(v.x); Add(v.y); Add(v.z); }
+        }
+
+        public void Add(System.Collections.Generic.List<Color32> values)
+        {
+            Add(values.Count);
+            foreach (var c in values) Add(c.r | c.g << 8 | c.b << 16 | c.a << 24);
+        }
     }
 
     // A swell's surge: quicker one way than back, from -1 to 1.

@@ -13,6 +13,14 @@ public partial class MapComponent_FishStock : MapComponent
     private FishStockModel stock;
     private List<SavedBody> loadedBodies;
 
+    // The fishing water list the saved body fractions were recorded against: 0 for saves from before shallow freshwater was
+    // fishing water (waves-optional ticket 01), 1 since. Saved beside the fractions, so only while some water is fished.
+    private const int FishWaterVersion = 1;
+    private int loadedFishWaterVersion = FishWaterVersion;
+
+    // Whether the loaded fractions belong to the old water list and still wait to be reconciled.
+    private bool LoadedFromOldWater => loadedBodies != null && loadedFishWaterVersion < FishWaterVersion;
+
     // The reef grid (reef and kelp over plain ocean terrain), its counts and the grown floor (ADR 0025), saved as "reef" and
     // "grownCells". Made on first use rather than in the constructor so it never reads map.cellIndices before the map has them,
     // and never replaced, because the nursery holds a delegate to it.
@@ -28,7 +36,8 @@ public partial class MapComponent_FishStock : MapComponent
     // Threat events (threat events ticket 01): the outbreaks active on this map, saved with the fish stock.
     public Outbreaks Outbreaks { get; }
 
-    public FishStockModel Stock => stock ??= new FishStockModel(map.Size.x, map.Size.z, IsFishingWater, loadedBodies, IsReefOrKelp);
+    public FishStockModel Stock => stock ??= new FishStockModel(map.Size.x, map.Size.z, IsFishingWater, loadedBodies, IsReefOrKelp,
+        LoadedFromOldWater ? WasFishingWater : null);
 
     public static FishStockModel For(Map map) => map.GetComponent<MapComponent_FishStock>().Stock;
 
@@ -49,6 +58,14 @@ public partial class MapComponent_FishStock : MapComponent
     private SwimDepthGrid swimDepth;
 
     public static float SwimDepthAt(Map map, IntVec3 cell) => Of(map)?.SwimDepth.DepthAt(cell) ?? -1f;
+
+    // Steps from the shore (SwimDepthGrid.ShoreStepsAt): 0 off fishing water.
+    public static int ShoreStepsAt(Map map, IntVec3 cell) => Of(map)?.SwimDepth.ShoreStepsAt(cell) ?? 0;
+
+    // Water-feel ticket 01: fishing water far enough from land for shoal fish (any river water will do).
+    public static bool OpenWaterForFish(Map map, IntVec3 cell) =>
+        WavesBridge.IsSwimmableFishingWater(map, cell) &&
+        ShoreStepsAt(map, cell) >= DiveRules.FishShoreStepsFor(SpearfishingUtility.IsRiver(cell.GetTerrain(map)));
 
     private SwimDepthGrid SwimDepth => swimDepth ??= new SwimDepthGrid(map);
 
@@ -153,6 +170,7 @@ public partial class MapComponent_FishStock : MapComponent
     // with what each body gained (ticket 08, ADR 0015), so the logistic regrowth reaches the dives that read the lower fraction.
     public override void MapComponentTick()
     {
+        SeaTripHooks.Tick();
         // Changed divers change back ashore (DiveKit); with none, one count compare.
         if (diveKits.Count > 0 && Find.TickManager.TicksGame % DiveKit.CheckInterval == 0) DiveKit.Tick(diveKits);
         if (Find.TickManager.TicksGame % GenDate.TicksPerHour != 0) return;
@@ -189,7 +207,8 @@ public partial class MapComponent_FishStock : MapComponent
         List<float> bodyFractions = null;
         if (saving)
         {
-            List<SavedBody> bodies = stock?.SaveState() ?? loadedBodies;
+            // Fractions loaded from the old water list are reconciled first, so the save names today's bodies.
+            List<SavedBody> bodies = stock != null || LoadedFromOldWater ? Stock.SaveState() : loadedBodies;
             if (bodies != null && bodies.Count > 0)
             {
                 bodyCells = bodies.ConvertAll(b => b.Cell);
@@ -201,6 +220,7 @@ public partial class MapComponent_FishStock : MapComponent
         {
             Scribe_Collections.Look(ref bodyCells, "fishBodyCells", LookMode.Value);
             Scribe_Collections.Look(ref bodyFractions, "fishBodyFractions", LookMode.Value);
+            ExposeFishWaterVersion();
         }
         // Kelp shares the reef grid (ticket 38), so saves gain no field and old saves load unchanged.
         byte[] reefSaved = saving ? Floor.Bytes() : null;
@@ -257,9 +277,19 @@ public partial class MapComponent_FishStock : MapComponent
 
     private (int cell, float count, float maximum)? loadedPredators;
 
+    // Absent in saves from before the marker, which read as version 0.
+    private void ExposeFishWaterVersion()
+    {
+        int version = FishWaterVersion;
+        Scribe_Values.Look(ref version, "fishWaterVersion", 0, forceSave: true);
+        if (Scribe.mode == LoadSaveMode.LoadingVars) loadedFishWaterVersion = version;
+    }
+
     private static bool IsOcean(TerrainDef terrain) => terrain == TerrainDefOf.WaterOceanShallow || terrain == TerrainDefOf.WaterOceanDeep;
 
     // Bodies of fishing water follow the terrain alone (ADR 0010's terrain list), not Waves' swim cells, so they don't move
     // with Waves' settings. Frozen water reads as ice, so it is no fishing water while frozen.
     private bool IsFishingWater(int index) => WavesBridge.IsFishingWater(map.terrainGrid.TerrainAt(index));
+
+    private bool WasFishingWater(int index) => WavesBridge.WasFishingWaterBeforeShallowFreshwater(map.terrainGrid.TerrainAt(index));
 }

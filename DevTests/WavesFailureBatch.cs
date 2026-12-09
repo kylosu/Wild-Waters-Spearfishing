@@ -14,9 +14,9 @@ namespace Spearfishing.DevTests;
 // Expected behaviour: tickets 13 and 37, spec "Waves bridge module" and story 52. If a Waves update removes something a bridge
 // feature needs, the game loads with no errors, exactly one warning names that feature, only that feature turns off and falls
 // back as its ticket says, and the rest of the mod keeps working. If the sea check or the swimming setting is the missing
-// piece, spearfishing work turns off politely rather than throwing. If Waves' public API itself is missing (a Waves older than
-// 1.3.3), one warning names Waves 1.3.3, every API-backed feature turns off without a warning of its own, and spearfishing
-// work turns off politely. On a Living Waters older than 1.4.2 only the art over its veil (and the lake art over its surface,
+// piece, Spearfishing falls back to shallow-water mode (wading, no swim limits) rather than throwing. If Waves' public API
+// itself is missing (a Waves older than 1.3.3), one warning names Waves 1.3.3, every API-backed feature turns off without a
+// warning of its own, and Spearfishing runs in shallow-water mode. On a Living Waters older than 1.4.2 only the art over its veil (and the lake art over its surface,
 // which builds on it) turns off, with one warning naming 1.4.2.
 //
 // Mechanical setup: Waves is not changed. Each batch runs under its own mod set, whose settings file lists the features to
@@ -155,18 +155,21 @@ public abstract class WavesFailureBatch : Batch
         }
         catch (Exception e) { forceError = e.GetType().Name + ": " + e.Message; }
         ctx.Setup($"Developer ordered {diver.LabelShort} onto a spearfishing trip to {spot}, as a player-forced job; accepted {started}");
+        // The harness leaves Waves itself swimming-enabled, so a forced order into the deep cell may be walked and swum; only that it
+        // throws is checked, and the job is ended after a short wait.
         var ended = Wait.Until(() => diver.jobs.curDriver is not JobDriver_DiveTrip, 120);
         yield return ended;
+        if (diver.jobs.curDriver is JobDriver_DiveTrip) diver.jobs.EndCurrentJob(JobCondition.InterruptForced);
         ctx.Begin(id).Subject(diver)
-            .Expect("swimmingOnReported", false).Expect("giverSkips", true).Expect("giverOffersJob", false).Expect("ticksOnTrip", 0)
-            .Expect("forcedTripEnded", true).Expect("exceptions", "none")
-            .Observe("swimmingOnReported", WavesBridge.SwimmingOn).Observe("giverSkips", skips).Observe("giverOffersJob", offered)
+            .Expect("wavesSwimmingReported", false).Expect("giverOffersJob", false).Expect("ticksOnTrip", 0)
+            .Expect("exceptions", "none")
+            .Observe("wavesSwimmingReported", WavesBridge.WavesSwimming).Observe("giverSkips", skips).Observe("giverOffersJob", offered)
             .Observe("ticksOnTrip", tripTicks).Observe("forcedTripAccepted", started).Observe("forcedTripEnded", !ended.TimedOut)
             .Observe("jobAfterForcedTrip", diver.CurJobDef?.defName ?? "none").Observe("diverPosition", diver.Position.ToString())
             .Observe("exceptions", giverError ?? forceError ?? "none")
             .Observe("zoneStock", zone.FishStock.ToString("0.0")).Observe("zoneCapacity", zone.FishCapacity.ToString("0.0"))
-            .Check(!WavesBridge.SwimmingOn && skips && !offered && tripTicks == 0 && !ended.TimedOut && giverError == null && forceError == null,
-                "spearfishing work was offered or ran, or turning it off threw");
+            .Check(!WavesBridge.WavesSwimming && !offered && tripTicks == 0 && giverError == null && forceError == null,
+                "spearfishing work was offered or ran on a deep-water zone in shallow-water mode, or leaving it unused threw");
     }
 
     // Deep ocean beside a land strip inside a cleared area: (land, sea).
@@ -180,7 +183,8 @@ public abstract class WavesFailureBatch : Batch
     }
 }
 
-// The sea check (Waves' IsSwimCell) is missing: no zone can be painted, and a zone that exists anyway gets no trips.
+// The sea check (Waves' IsSwimCell) is missing, so Spearfishing runs in shallow-water mode: deep ocean takes no zone, and a deep-ocean
+// zone that exists anyway (a save from before) gets no trips.
 public class WavesNoSeaBatch : WavesFailureBatch
 {
     public override string Id => "spearfishing-waves-no-sea";
@@ -239,24 +243,30 @@ public class WavesNoSeaBatch : WavesFailureBatch
         float insulation = diver.GetStatValue(WaterInsulation);
         ctx.Begin("spearfishing.no-sea-rest-works").Subject(diver)
             .Setup($"Developer put a {wetsuit.Label} on {diver.LabelShort}")
-            .Expect("zoneCapacity", "> 0").Expect("swimmingSettingRead", true).Expect("stayAfloatOn", true)
+            .Expect("zoneCapacity", "> 0").Expect("swimmingSettingRead", true).Expect("stayAfloatOn", false)
             .Expect("waterColdLimitChange", (-insulation).ToString("0.0"))
             .Observe("zoneCapacity", zone.FishCapacity.ToString("0.0")).Observe("zoneInspect", zone.GetInspectString().Replace("\n", " | "))
             .Observe("swimmingSettingRead", Features().Any(f => f.name == "Waves swimming setting" && f.available))
             .Observe("stayAfloatOn", WavesBridge.StayAfloatOn)
             .Observe("waterColdLimitBare", limitBare.ToString("0.0")).Observe("waterColdLimitSuited", limitSuited.ToString("0.0"))
             .Observe("waterColdLimitChange", (limitSuited - limitBare).ToString("0.0"))
-            .Check(zone.FishCapacity > 0f && WavesBridge.StayAfloatOn && insulation > 0f && Kit.Near(limitBare - limitSuited, insulation, 0.01f),
-                "the fish stock, stay-afloat or wetsuit features stopped working with only the sea check missing");
+            .Check(zone.FishCapacity > 0f && !WavesBridge.StayAfloatOn && insulation > 0f && Kit.Near(limitBare - limitSuited, insulation, 0.01f),
+                "the fish stock or wetsuit features stopped working, or shallow-water mode kept buoys afloat, with only the sea check missing");
         diver.apparel.Remove(wetsuit);
 
         foreach (var wait in NoWork(ctx, "spearfishing.no-sea-no-work", zone, diver)) yield return wait;
     }
 }
 
-// The swimming setting (Waves' Swimming.On) is missing: zones still paint, and no trip is offered or runs.
+// The swimming setting (Waves' Swimming.On) is missing, so Spearfishing runs in shallow-water mode (waves-optional ticket 02,
+// the same mode as with the setting off or Waves absent): shallow ocean takes a zone, deep ocean is refused as too deep to
+// wade, a diver fishes and a colonist snorkels by wading, and nothing drains Rest or chills.
+//
+// Mechanical setup: a cleared area with a land strip, then shallow ocean, then deep ocean.
 public class WavesNoSwimmingSettingBatch : WavesFailureBatch
 {
+    private const int ShallowColumns = 6;
+
     public override string Id => "spearfishing-waves-no-swimming-setting";
     protected override string[] Simulated => new[] { "Waves swimming setting" };
     protected override string ModSet => "waves-no-swimming-setting";
@@ -265,8 +275,10 @@ public class WavesNoSwimmingSettingBatch : WavesFailureBatch
     public override IReadOnlyList<PlannedCase> Plan { get; } = new[]
     {
         new PlannedCase("spearfishing.no-swimming-setting-load", Levels.Mechanical),
-        new PlannedCase("spearfishing.no-swimming-setting-zone-paints", Levels.Mechanical),
-        new PlannedCase("spearfishing.no-swimming-setting-no-work", Levels.PlayerWorkflow),
+        new PlannedCase("spearfishing.no-swimming-setting-shallow-zone", Levels.Mechanical),
+        new PlannedCase("spearfishing.no-swimming-setting-limits-off", Levels.Mechanical),
+        new PlannedCase("spearfishing.no-swimming-setting-shallow-trip", Levels.PlayerWorkflow),
+        new PlannedCase("spearfishing.no-swimming-setting-shallow-snorkel", Levels.PlayerWorkflow),
     };
 
     public override IEnumerable<Wait> Segment(int index, BatchContext ctx)
@@ -276,17 +288,94 @@ public class WavesNoSwimmingSettingBatch : WavesFailureBatch
         Kit.RemoveStartingColonists(ctx);
         var area = Kit.Area(ctx, 16, 10);
         var (land, sea) = Coast(ctx, area, 4);
+        var shallow = sea.Where(c => c.x - area.minX < 4 + ShallowColumns).ToList();
+        var deep = sea.Except(shallow).ToList();
+        foreach (var c in shallow) map.terrainGrid.SetTerrain(c, TerrainDefOf.WaterOceanShallow);
+        ctx.Setup($"Developer painted {shallow.Count} of those cells WaterOceanShallow (the {ShallowColumns} columns beside land), leaving {deep.Count} deep");
         yield return Wait.Frames(30);
+
+        // Painting the zone as a player would, over the whole sea strip.
+        var designator = new Designator_ZoneAdd_Spearfishing();
+        int acceptedShallow = shallow.Count(c => designator.CanDesignateCell(c).Accepted);
+        int acceptedDeep = deep.Count(c => designator.CanDesignateCell(c).Accepted);
+        string deepReason = designator.CanDesignateCell(deep[0]).Reason ?? "";
+        var refusal = WavesBridge.RefusalAt(map, deep[0]);
         Find.Selector.ClearSelection();
-        new Designator_ZoneAdd_Spearfishing().DesignateMultiCell(sea);
+        designator.DesignateMultiCell(sea);
         var zone = map.zoneManager.AllZones.OfType<Zone_Spearfishing>().FirstOrDefault();
-        ctx.Begin("spearfishing.no-swimming-setting-zone-paints")
-            .Expect("zoneCells", sea.Count).Expect("zoneCapacity", "> 0")
+        // Waves is loaded here with its swimming off, so the refusal doesn't say "without Waves".
+        string expectedReason = "Spearfishing_ZoneRefused_TooDeepWavesLoaded".Translate().ToString();
+        ctx.Begin("spearfishing.no-swimming-setting-shallow-zone")
+            .Expect("wavesSwimming", false).Expect("shallowAccepted", shallow.Count).Expect("deepAccepted", 0).Expect("deepRefusal", "TooDeep")
+            .Expect("deepReason", expectedReason).Expect("zoneCells", shallow.Count).Expect("zoneCapacity", "> 0")
+            .Observe("wavesSwimming", WavesBridge.WavesSwimming).Observe("shallowAccepted", acceptedShallow).Observe("deepAccepted", acceptedDeep)
+            .Observe("deepRefusal", refusal.ToString()).Observe("deepReason", deepReason)
             .Observe("zoneCells", zone?.Cells.Count ?? 0).Observe("zoneCapacity", zone?.FishCapacity.ToString("0.0") ?? "no zone")
-            .Check(zone != null && zone.Cells.Count == sea.Count && zone.FishCapacity > 0f, "the sea check or the fish stock stopped working with only the swimming setting missing");
+            .Check(!WavesBridge.WavesSwimming && acceptedShallow == shallow.Count && acceptedDeep == 0 && refusal == FishingWaterRefusal.TooDeep &&
+                   deepReason == expectedReason && zone != null && zone.Cells.Count == shallow.Count && zone.FishCapacity > 0f,
+                "shallow-water mode did not take shallow ocean, or did not refuse deep ocean as too deep to wade");
 
         var diver = Diver(ctx, land.First(c => c.x == area.minX + 2 && c.z == area.minZ + 2));
-        foreach (var wait in NoWork(ctx, "spearfishing.no-swimming-setting-no-work", zone, diver)) yield return wait;
+        ctx.Begin("spearfishing.no-swimming-setting-limits-off").Subject(diver)
+            .Expect("swimLimitsOn", false).Expect("stayAfloatOn", false).Expect("deepSwimCell", false).Expect("restDrain", 0).Expect("chill", 0)
+            .Expect("sharkWater", false)
+            .Observe("swimLimitsOn", WavesBridge.SwimLimitsOn).Observe("stayAfloatOn", WavesBridge.StayAfloatOn)
+            .Observe("deepSwimCell", WavesBridge.IsDeepSwimCell(map, deep[0]))
+            .Observe("restDrain", WavesBridge.DeepWaterRestDrainPerTick(diver)).Observe("chill", WavesBridge.WaterChillPerTick(diver))
+            .Observe("sharkWater", SharkEncounter.IsSharkWater(map, deep[0]))
+            .Check(!WavesBridge.SwimLimitsOn && !WavesBridge.StayAfloatOn && !WavesBridge.IsDeepSwimCell(map, deep[0]) &&
+                   WavesBridge.DeepWaterRestDrainPerTick(diver) == 0f && WavesBridge.WaterChillPerTick(diver) == 0f && !SharkEncounter.IsSharkWater(map, deep[0]),
+                "shallow-water mode still drained Rest, chilled, kept afloat or rolled a shark");
+
+        // A trip: the diver wades into the shallow zone, dives and brings fish ashore.
+        diver.workSettings.SetPriority(SpearfishingDefOf.Spearfishing, 1);
+        int fishBefore = Kit.CountOnMap(map, SpearfishingDefOf.Spearfishing_RawFish);
+        bool tripSeen = false, wadedIn = false;
+        var spot = new SpotLookWatch();
+        void Watch()
+        {
+            if (diver.jobs.curDriver is JobDriver_DiveTrip) tripSeen = true;
+            if (tripSeen && diver.Spawned && diver.Position.GetTerrain(map) == TerrainDefOf.WaterOceanShallow) wadedIn = true;
+            spot.Watch(diver);
+        }
+        var trip = Wait.Until(() => tripSeen && diver.jobs.curDriver is not JobDriver_DiveTrip && Kit.CountOnMap(map, SpearfishingDefOf.Spearfishing_RawFish) > fishBefore,
+            30000, Kit.All(Kit.KeepRested(diver), Watch));
+        trip.While(() => diver.Dead || diver.Downed ? $"the diver was {(diver.Dead ? "killed" : "downed")}" : null);
+        // Waves-optional ticket 05: stills of the wading diver, surfaced at the spot and diving with its progress bar.
+        var stills = new List<string>();
+        foreach (var w in DiveStills.Take(diver, "dive-shallow-water", stills, Kit.All(Kit.KeepRested(diver), Watch))) yield return w;
+        yield return trip;
+        diver.workSettings.SetPriority(SpearfishingDefOf.Spearfishing, 0);
+        int fish = Kit.CountOnMap(map, SpearfishingDefOf.Spearfishing_RawFish) - fishBefore;
+        ctx.Begin("spearfishing.no-swimming-setting-shallow-trip").Subject(diver)
+            .Expect("tripTaken", true).Expect("wadedInShallowOcean", true).Expect("fishCaught", "> 0")
+            .Observe("tripTaken", tripSeen).Observe("wadedInShallowOcean", wadedIn).Observe("fishCaught", fish).Observe("tripEnded", !trip.TimedOut).Observe("stills", stills.Count)
+            .Expect("looks", "wading normal near shore, swimming past the shore rule, at the spot swimming and face down, shallow shadow full size").Observe("looks", spot.Summary)
+            .Check(tripSeen && wadedIn && fish > 0 && !trip.TimedOut && spot.Holds, "no diver went out into the shallow ocean and brought fish back with Waves' swimming unavailable");
+
+        // Snorkeling: a colonist with low recreation in recreation time takes a trip and wades out.
+        var snorkeler = Kit.Worker(ctx, land.First(c => c.x == area.minX + 2 && c.z == area.maxZ - 2), WorkTypeDefOf.Cleaning);
+        snorkeler.workSettings.SetPriority(WorkTypeDefOf.Cleaning, 0);
+        snorkeler.equipment.DestroyAllEquipment();
+        snorkeler.inventory.DestroyAll();
+        for (int h = 0; h < 24; h++) snorkeler.timetable.SetAssignment(h, TimeAssignmentDefOf.Joy);
+        foreach (var kind in DefDatabase<JoyKindDef>.AllDefsListForReading.Where(k => k != SpearfishingDefOf.Spearfishing_Swimming))
+            snorkeler.needs.joy.tolerances.Notify_JoyGained(1f, kind);
+        snorkeler.needs.joy.CurLevel = 0.35f;
+        ctx.Setup($"Developer set {snorkeler.LabelShort}'s work off, removed their weapon and inventory, set every hour to recreation, made them bored of the other recreation types and set recreation to 0.35");
+        bool snorkeling = false, inWater = false;
+        var jobsSeen = new SortedSet<string>();
+        var swim = Wait.Until(() => snorkeling && inWater, 6000, Kit.All(Kit.KeepRested(snorkeler), () =>
+        {
+            jobsSeen.Add(snorkeler.CurJobDef?.defName ?? "none");
+            if (snorkeler.jobs.curDriver is JobDriver_Snorkel) snorkeling = true;
+            if (snorkeling && snorkeler.Spawned && snorkeler.Position.GetTerrain(map).IsWater) inWater = true;
+        }));
+        yield return swim;
+        ctx.Begin("spearfishing.no-swimming-setting-shallow-snorkel").Subject(snorkeler)
+            .Expect("snorkeling", true).Expect("inWater", true)
+            .Observe("snorkeling", snorkeling).Observe("inWater", inWater).Observe("jobsSeen", string.Join(", ", jobsSeen)).Observe("position", snorkeler.Position.ToString())
+            .Check(snorkeling && inWater, "a colonist did not go snorkeling and wade into the water with Waves' swimming unavailable");
     }
 }
 
@@ -417,7 +506,7 @@ public class WavesNoHooksBatch : WavesFailureBatch
                   Kit.Near(drainBare * 60f, KnownRestDrainPer60, 1e-6f) && Kit.Near(drainGeared, drainBare, 1e-9f) && stamina > 1f &&
                   Kit.Near(limitBare, KnownColdLimit, 0.001f) && Kit.Near(limitGeared, KnownColdLimit, 0.001f) && insulation > 0f &&
                   Kit.Near(seaRead, air, 0.001f) && WavesBridge.UnderwaterRenderQueue == null &&
-                  !WavesBridge.StayAfloatOn && WavesBridge.SwimmingOn;
+                  !WavesBridge.StayAfloatOn && WavesBridge.WavesSwimming;
         ctx.Begin("spearfishing.no-hooks-known-values").Subject(bare, geared)
             .Setup($"Developer set Waves' test temperature to {ColdSea:0.#} C for the water temperature reading only, then cleared it")
             .Expect("swimLimitsOn", true).Expect("deepWaterMoveCost", KnownMoveCost).Expect("restDrainPer60", KnownRestDrainPer60.ToString("0.000000"))
@@ -432,7 +521,7 @@ public class WavesNoHooksBatch : WavesFailureBatch
             .Observe("waterTemperature", seaRead.ToString("0.0")).Observe("outdoorTemperature", air.ToString("0.0"))
             .Observe("underwaterRenderQueue", WavesBridge.UnderwaterRenderQueue?.ToString() ?? "none")
             .Observe("stayAfloatOn", WavesBridge.StayAfloatOn)
-            .Observe("spearfishingOn", WavesBridge.SwimmingOn)
+            .Observe("spearfishingOn", WavesBridge.WavesSwimming)
             .Check(ok, "a fallback did not use Waves' known value, or a disabled feature still reported itself on");
     }
 
@@ -626,8 +715,8 @@ public class WavesNoSurfBatch : WavesFailureBatch
         ctx.Begin("spearfishing.no-surf-zone-paints")
             .Expect("zoneCells", sea.Count).Expect("zoneCapacity", "> 0").Expect("swimmingOn", true)
             .Observe("zoneCells", zone?.Cells.Count ?? 0).Observe("zoneCapacity", zone?.FishCapacity.ToString("0.0") ?? "no zone")
-            .Observe("swimmingOn", WavesBridge.SwimmingOn)
-            .Check(zone != null && zone.Cells.Count == sea.Count && zone.FishCapacity > 0f && WavesBridge.SwimmingOn,
+            .Observe("swimmingOn", WavesBridge.WavesSwimming)
+            .Check(zone != null && zone.Cells.Count == sea.Count && zone.FishCapacity > 0f && WavesBridge.WavesSwimming,
                 "spearfishing stopped working with only soft surf's Waves internals missing");
     }
 }
@@ -668,8 +757,8 @@ public class WavesOldLivingWatersBatch : WavesFailureBatch
 }
 
 // Waves' public API is missing, as on a Waves older than 1.3.3 (API version 2, ADR 0020): the one warning says Spearfishing
-// needs Waves 1.3.3, every other feature is off without a warning of its own (soft surf too, which needs the API's queues over
-// the veil), no zone can be painted and spearfishing work turns off politely.
+// names Waves 1.3.3 for deep-water swimming, every other feature is off without a warning of its own (soft surf too, which needs the API's queues over
+// the veil) and Spearfishing runs in shallow-water mode: no deep-ocean zone can be painted, and one that exists anyway gets no trips.
 public class WavesNoApiBatch : WavesFailureBatch
 {
     public override string Id => "spearfishing-waves-no-api";
@@ -683,6 +772,7 @@ public class WavesNoApiBatch : WavesFailureBatch
     {
         new PlannedCase("spearfishing.no-api-load", Levels.Mechanical),
         new PlannedCase("spearfishing.no-api-no-work", Levels.PlayerWorkflow),
+        new PlannedCase("spearfishing.no-api-diver-swims-at-spot-only", Levels.PlayerWorkflow),
     };
 
     public override IEnumerable<Wait> Segment(int index, BatchContext ctx)
@@ -704,11 +794,40 @@ public class WavesNoApiBatch : WavesFailureBatch
         ctx.Setup($"The zone tool accepted {accepted} of {sea.Count} sea cells");
 
         // A zone that exists anyway, as in a save from before the Waves change.
+        // The columns beside land are shallow ocean, which a wading diver can fish (waves-optional ticket 05); the rest stays deep.
+        var shallow = sea.Where(c => c.x - area.minX < 4 + 6).ToList();
+        var deep = sea.Except(shallow).ToList();
+        foreach (var c in shallow) map.terrainGrid.SetTerrain(c, TerrainDefOf.WaterOceanShallow);
         var zone = new Zone_Spearfishing(map.zoneManager);
         map.zoneManager.RegisterZone(zone);
-        foreach (var c in sea) zone.AddCell(c);
-        ctx.Setup($"Developer made a spearfishing zone of {zone.Cells.Count} sea cells directly, as one saved before the Waves change would be");
+        foreach (var c in deep) zone.AddCell(c);
+        ctx.Setup($"Developer painted {shallow.Count} cells beside land WaterOceanShallow and made a spearfishing zone of the other {zone.Cells.Count} (deep) sea cells directly, as one saved before the Waves change would be");
         var diver = Diver(ctx, land.First(c => c.x == area.minX + 2 && c.z == area.minZ + 2));
         foreach (var wait in NoWork(ctx, "spearfishing.no-api-no-work", zone, diver)) yield return wait;
+
+        // Without the swimmer question (Waves absent or its API unbound) the diver wades in and out in the normal look and is drawn
+        // as the game draws a swimmer at the dive spot (round 2 of ticket 05), over shallow water with a full-size shadow.
+        zone.Delete();
+        var wadeZone = new Zone_Spearfishing(map.zoneManager);
+        map.zoneManager.RegisterZone(wadeZone);
+        foreach (var c in shallow) wadeZone.AddCell(c);
+        diver.workSettings.SetPriority(SpearfishingDefOf.Spearfishing, 1);
+        bool tripSeen = false;
+        var spot = new SpotLookWatch();
+        void Watch()
+        {
+            if (diver.jobs.curDriver is not JobDriver_DiveTrip) return;
+            tripSeen = true;
+            spot.Watch(diver);
+        }
+        var stills = new List<string>();
+        var ended = Wait.Until(() => tripSeen && diver.jobs.curDriver is not JobDriver_DiveTrip, 30000, Kit.All(Kit.KeepRested(diver), Watch));
+        foreach (var w in DiveStills.Take(diver, "dive-no-api", stills, Kit.All(Kit.KeepRested(diver), Watch))) yield return w;
+        yield return ended;
+        diver.workSettings.SetPriority(SpearfishingDefOf.Spearfishing, 0);
+        ctx.Begin("spearfishing.no-api-diver-swims-at-spot-only").Subject(diver)
+            .Expect("tripTaken", true).Expect("looks", "wading normal near shore, swimming past the shore rule, at the spot swimming and face down, shallow shadow full size")
+            .Observe("tripTaken", tripSeen).Observe("looks", spot.Summary).Observe("stills", stills.Count)
+            .Check(tripSeen && spot.Holds, "without the swimmer question the diver did not wade near shore in the normal look, swim past the shore rule and at the dive spot, or keep a full-size shadow in shallow water");
     }
 }

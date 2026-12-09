@@ -143,7 +143,7 @@ public class GearBatch : Batch
                 (SpearfishingUtility.DiveSkill(SpearfishingUtility.Spear(best)) == SkillDefOf.Shooting && !bestSkill.TotallyDisabled,
                  "the speargun diver dives with an enabled Shooting skill"),
                 (SpearfishingUtility.DiveSkillLevel(plain) == DiveSkill && SpearfishingUtility.DiveSkillLevel(best) == DiveSkill, $"both dive skills are {DiveSkill}"),
-                (WavesBridge.SwimmingOn, "Waves swimming is on")))
+                (WavesBridge.WavesSwimming, "Waves swimming is on")))
         {
             Kit.SkipRemaining(ctx, this, "the comparison's setup failed", CoverageReasons.Blocked);
             yield break;

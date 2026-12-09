@@ -1,5 +1,7 @@
 # Require Waves 1.3.0 and use its public API and stats
 
+Superseded in part by ADR 0028: Waves is optional, so "require" now means "use the API when Waves is loaded". Without Waves the bridge looks up nothing and logs nothing, and the gear stats come from `Patches/Waves_GearStats.xml`.
+
 Amended by ADR 0018: soft surf, an opt-in surf look, reads further Waves internals (its surf materials, `ShoreField` and `SectionLayer_Waves`' layout methods), behind a version gate and a circuit breaker. ADR 0026 moves its `ShoreField` read onto Waves' public `WavesApi.Shore(map)`.
 
 Waves 1.3.0 added the public hook that ADR 0001 asked for: a `RimWorldWaves.WavesApi` class, the stats `Waves_SwimStamina` and `Waves_WaterInsulation`, the hooks `AddKeepsAfloat` and `AddStaysInWater`, and read-only access to what we used to reach by reflection. Spearfishing now requires Waves 1.3.0 or later and drops its patches on Waves internals instead of keeping them as a fallback. Spearfishing was unpublished when this was decided, so no player runs an older Waves with it, and Workshop updates Waves for subscribers. The fins and the wetsuit raise Waves' own stats through `equippedStatOffsets`, and Spearfishing's `Spearfishing_SwimEndurance` and `Spearfishing_WaterColdLimitOffset` stats are removed. Gear from any mod that raises those stats then helps Spearfishing's divers, and Spearfishing's gear helps any Waves swimmer.

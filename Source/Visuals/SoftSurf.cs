@@ -56,7 +56,8 @@ public static class SoftSurf
     public static bool RowChecked => SpearfishingMod.Settings?.softSurf == true && VersionCleared;
 
     public static string RowNote =>
-        !Available ? (string)"Spearfishing_SettingSoftSurfUnavailable".Translate()
+        !WavesBridge.WavesLoaded ? (string)"Spearfishing_SettingSoftSurfNoWaves".Translate()
+        : !Available ? (string)"Spearfishing_SettingSoftSurfUnavailable".Translate()
         : !VersionCleared ? (string)"Spearfishing_SettingSoftSurfUntested".Translate(WavesVersionLabel)
         : null;
 

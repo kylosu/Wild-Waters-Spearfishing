@@ -98,7 +98,7 @@ public class OdysseyBatch : Batch
                 (capacity > 0f && stockBefore >= capacity - 0.01f, "the zone starts at full stock"),
                 (populationBefore >= body?.MaxPopulation - 0.01f, "Odyssey's population starts full"),
                 (diver.CanReach(sea.Last(), Verse.AI.PathEndMode.OnCell, Danger.Some), "the diver can swim to the far side of the zone"),
-                (WavesBridge.SwimmingOn, "Waves swimming is on")))
+                (WavesBridge.WavesSwimming, "Waves swimming is on")))
         {
             Kit.SkipRemaining(ctx, this, "the trip's setup failed", CoverageReasons.Blocked);
             yield break;
@@ -169,6 +169,8 @@ public class OdysseyBatch : Batch
         LineCatchCase(ctx, sea, zone, body);
 
         foreach (var w in LakeCase(ctx, sea, zone, diver, IsOdysseyFish)) yield return w;
+        // SkipRemaining has already recorded every later case as blocked.
+        if (lakeSetupFailed) yield break;
 
         NoFishLakeCase(ctx);
 
@@ -289,27 +291,51 @@ public class OdysseyBatch : Batch
 
     // Ticket 24: the same strip repainted as a deep lake (WaterDeep) under the same zone. Odyssey makes it a freshwater body,
     // which the developer re-initialises as above, and the catch must be that body's freshwater species. The stock is not
-    // required full: the repainted water keeps the fished-down fraction of the body it was (ADR 0013).
+    // required full: the repainted water keeps the fished-down fraction of the body it was (ADR 0013). Waves-optional ticket 01:
+    // the row of land along one side of the strip becomes a WaterShallow rim outside the zone, so the body the catch comes from
+    // includes shallow cells.
+    private bool lakeSetupFailed;
+
     private IEnumerable<Wait> LakeCase(BatchContext ctx, List<IntVec3> water, Zone_Spearfishing zone, Pawn diver, System.Func<Thing, bool> isOdysseyFish)
     {
         const string id = "spearfishing.odyssey-lake-catch-is-freshwater-fish";
         var map = ctx.Map;
+        lakeSetupFailed = false;
+        // The diver comes home wherever the swim back reaches land, which can be the row the rim is painted on (water-feel
+        // ticket 01's swim home), so they go back to where they started on the land strip first.
+        var home = new IntVec3(water.Min(c => c.x) - 2, 0, water.Min(c => c.z) + 2);
+        if (diver.Position != home)
+        {
+            IntVec3 was = diver.Position;
+            diver.Position = home;
+            diver.Notify_Teleported();
+            ctx.Setup($"Developer moved {diver.LabelShort} from {was} back to {home} on the land strip");
+        }
         foreach (var c in water) map.terrainGrid.SetTerrain(c, TerrainDefOf.WaterDeep);
+        int rimZ = water.Max(c => c.z) + 1;
+        var rim = water.Where(c => c.z == rimZ - 1).Select(c => new IntVec3(c.x, 0, rimZ))
+            .Where(c => c.InBounds(map) && c.GetEdifice(map) == null && !c.Roofed(map) && !c.GetTerrain(map).IsWater).ToList();
+        foreach (var c in rim) map.terrainGrid.SetTerrain(c, TerrainDefOf.WaterShallow);
+        var fishStock = MapComponent_FishStock.Of(map);
+        int ourBodyCells = fishStock.Stock.CellCount(fishStock.BodyAt(water[0]));
         var body = map.waterBodyTracker.WaterBodyAt(water[0]);
         body?.Initialize();
         var species = body == null ? new List<ThingDef>() : body.CommonFishIncludingExtras.Concat(body.UncommonFish).Distinct().ToList();
         diver.workSettings.SetPriority(SpearfishingDefOf.Spearfishing, 1);
-        ctx.Setup($"Developer repainted the {water.Count} sea cells as WaterDeep under the same zone, re-initialised the new water body " +
+        ctx.Setup($"Developer repainted the {water.Count} sea cells as WaterDeep under the same zone, painted {rim.Count} land cells along " +
+                  $"its far side as a WaterShallow rim (our body of water now {ourBodyCells} cells), re-initialised the new water body " +
                   $"({body?.Size ?? 0} cells, {body?.waterBodyType}): species {string.Join(", ", species.Select(d => d.defName))}; " +
                   $"and set {diver.LabelShort}'s Spearfishing priority back to 1");
         if (!Kit.Require(ctx, id,
-                (body != null && body.waterBodyType == WaterBodyType.Freshwater && water.All(c => map.waterBodyTracker.WaterBodyAt(c) == body),
-                    "the whole strip is one freshwater body"),
+                (body != null && body.waterBodyType == WaterBodyType.Freshwater && water.Concat(rim).All(c => map.waterBodyTracker.WaterBodyAt(c) == body),
+                    "the whole strip and its rim are one freshwater body"),
+                (rim.Count > 0 && ourBodyCells == water.Count + rim.Count, "our body of water includes the shallow rim"),
                 (body != null && body.CommonFish.Any(), "the lake has Odyssey common fish"),
                 (map.Biome.fishTypes?.freshwater_Common?.Any() == true, "the map's biome has Odyssey freshwater fish"),
                 (zone != null && zone.Cells.Count == water.Count && zone.FishStock >= 1f, "the zone still covers the strip and holds fish"),
                 (SpearfishingUtility.IsDryLand(map, diver.Position), "the diver is ashore")))
         {
+            lakeSetupFailed = true;
             Kit.SkipRemaining(ctx, this, "the lake's setup failed", CoverageReasons.Blocked);
             yield break;
         }

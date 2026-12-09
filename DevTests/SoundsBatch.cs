@@ -109,7 +109,7 @@ public class SoundsBatch : Batch
 
         if (!Kit.Require(ctx, "spearfishing.sounds-stroke-while-swimming",
                 (zone != null && zone.Cells.Count == sea.Count, "the spearfishing zone covers the sea strip"),
-                (WavesBridge.SwimmingOn, "Waves swimming is on"),
+                (WavesBridge.WavesSwimming, "Waves swimming is on"),
                 (DiveVisuals.On, "the dive visuals setting is on")))
         {
             Kit.SkipRemaining(ctx, this, "the sounds setup failed", CoverageReasons.Blocked);

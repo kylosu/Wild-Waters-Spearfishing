@@ -25,7 +25,7 @@ namespace Spearfishing.DevTests;
 // trip that ends at sea calls), so the catch drop does not depend on a catch roll. For the reload the diver is ordered back
 // into deep water, drafted, and changed in through DiveKit.ChangeIn directly. The fetch setting is restored when the segment
 // ends.
-public class DiveKitBatch : Batch
+public class DiveKitBatch : Batch, INeedsWaves
 {
     private const int Land = 4, Width = 16, Height = 10;
     private const string ChangeIn = "spearfishing.kit-changes-in-for-trip", ChangeBack = "spearfishing.kit-changes-back-ashore",
@@ -106,7 +106,7 @@ public class DiveKitBatch : Batch
             var giver = (WorkGiver_Spearfish)DefDatabase<WorkGiverDef>.GetNamed("Spearfishing_Spearfish").Worker;
             if (!Kit.Require(ctx, ChangeIn,
                     (zone != null && zone.WorthADive, "the zone is worth a dive"),
-                    (WavesBridge.SwimmingOn, "Waves swimming is on"),
+                    (WavesBridge.WavesSwimming, "Waves swimming is on"),
                     (SpearfishingUtility.Spear(diver) == null && DiveKit.PackedSpear(diver) == spear, "the diver's only spear is in the inventory"),
                     (Wears(diver, shirt) && Wears(diver, pants) && Carries(diver, wetsuit) && Carries(diver, fins) && Carries(diver, mask),
                         "the diver wears the shirt and pants and carries the dive gear"),

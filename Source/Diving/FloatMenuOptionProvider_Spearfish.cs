@@ -26,7 +26,7 @@ public class FloatMenuOptionProvider_Spearfish : FloatMenuOptionProvider
     private static WorkGiverDef Giver =>
         giver ??= SpearfishingDefOf.Spearfishing.workGiversByPriority.Find(g => g.giverClass == typeof(WorkGiver_Spearfish));
 
-    protected override bool AppliesInt(FloatMenuContext context) => context.ClickedZone is Zone_Spearfishing && WavesBridge.SwimmingOn;
+    protected override bool AppliesInt(FloatMenuContext context) => context.ClickedZone is Zone_Spearfishing && WavesBridge.SpearfishingAvailable;
 
     protected override FloatMenuOption GetSingleOption(FloatMenuContext context)
     {

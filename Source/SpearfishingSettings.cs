@@ -112,10 +112,25 @@ public class SpearfishingSettings : ModSettings
             Scribe_Values.Look(ref simulateHorizonDrawError, "simulateHorizonDrawError", false);
     }
 
+    // The shallow-water line: where deep water is walkable (a mod made it passable) it says so instead of that deep water needs Waves.
+    // With Waves loaded but its swimming off or unavailable, it doesn't tell the player to get a mod they already have.
+    public static string ShallowWaterLineKey =>
+        WavesBridge.DeepWaterWalkable ? "Spearfishing_SettingDeepWaterWading"
+        : WavesBridge.WavesLoaded ? "Spearfishing_SettingShallowWaterModeWavesLoaded"
+        : "Spearfishing_SettingShallowWaterMode";
+
     public void Draw(Rect inRect)
     {
         var list = new Listing_Standard();
         list.Begin(inRect);
+        // Shallow-water mode (no Waves swimming): say why deep water isn't fishable. Read live, as the mode is.
+        if (!WavesBridge.WavesSwimming)
+        {
+            GUI.color = Color.gray;
+            list.Label(ShallowWaterLineKey.Translate());
+            GUI.color = Color.white;
+            list.Gap();
+        }
         list.CheckboxLabeled("Spearfishing_SettingDiveVisuals".Translate(), ref diveVisuals, "Spearfishing_SettingDiveVisualsDesc".Translate());
         SoftSurfRow(list);
         bool management = fishStockManagement;

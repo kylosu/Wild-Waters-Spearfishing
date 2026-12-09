@@ -11,7 +11,9 @@ namespace Spearfishing.DevTests;
 // Expected behaviour: ticket 24 and ADR 0010: deep lakes (WaterDeep) and deep rivers (WaterMovingChestDeep) are fishing water.
 // - A snorkeler with no zone on the map finds a lake, snorkels there and gains recreation.
 // - A diver fishes a lake zone and a river zone and brings the catch ashore; without Odyssey the catch is our raw fish.
-// - Freshwater holds bare-floor stock only: 1.5 per WaterDeep cell, 1 per WaterMovingChestDeep cell, no reef.
+// - Freshwater holds one fish per cell, its shallow rim included (waves-optional ticket 01): the lake has a WaterShallow column
+//   along its shore and the river a WaterMovingShallow one. Waves calls the rim wading water, so the zone tool leaves it out,
+//   but it is part of the body of water, so the zone's capacity counts it, and the swim depth reads it as the shallowest band.
 // - Fins add their swim speed in lake and river water, not on land.
 //
 // Mechanical setup: a steel-walled area, so the land strip is the only shore. The water side is split by a wall row: the
@@ -165,12 +167,16 @@ public class FreshwaterBatch : Batch
         var river = inside.Cells.Where(c => c.x > shoreX && c.z > dividerZ && !c.InNoZoneEdgeArea(map)).ToList();
         foreach (var c in inside.Cells.Where(c => c.x > shoreX && c.z == dividerZ))
             Kit.Place(ctx, ThingDefOf.Wall, c, Rot4.North, ThingDefOf.Steel, quiet: true);
-        foreach (var c in lake) map.terrainGrid.SetTerrain(c, TerrainDefOf.WaterDeep);
+        // The column along the shore is the shallow rim; the rest is deep.
+        bool Rim(IntVec3 c) => c.x == shoreX + 1;
+        var lakeDeep = lake.Where(c => !Rim(c)).ToList();
+        var riverDeep = river.Where(c => !Rim(c)).ToList();
+        foreach (var c in lake) map.terrainGrid.SetTerrain(c, Rim(c) ? TerrainDefOf.WaterShallow : TerrainDefOf.WaterDeep);
         Find.Selector.ClearSelection();
         var stockpile = new Zone_Stockpile(StorageSettingsPreset.DefaultStockpile, map.zoneManager);
         map.zoneManager.RegisterZone(stockpile);
         foreach (var c in land.Where(c => c.x == inside.minX)) stockpile.AddCell(c);
-        ctx.Setup($"Developer walled {area} in steel, painted {lake.Count} cells of WaterDeep (the lake) beside {land.Count} land cells, " +
+        ctx.Setup($"Developer walled {area} in steel, painted {lakeDeep.Count} cells of WaterDeep and {lake.Count - lakeDeep.Count} of WaterShallow along the shore (the lake) beside {land.Count} land cells, " +
                   $"walled off {river.Count} land cells above it for the river phase, and made a {stockpile.Cells.Count}-cell stockpile on the land's outer column");
 
         var fins = Kit.Def("Spearfishing_WoodenFins");
@@ -192,9 +198,9 @@ public class FreshwaterBatch : Batch
                 const string id = "spearfishing.snorkeling-in-lake";
                 var snorkeler = Snorkeler(ctx, new IntVec3(inside.minX + 1, 0, inside.minZ + 1));
                 if (!Kit.Require(ctx, id,
-                        (WavesBridge.SwimmingOn, "Waves swimming is on"),
+                        (WavesBridge.WavesSwimming, "Waves swimming is on"),
                         (!SpearfishingUtility.AnyZone(map), "there is no spearfishing zone"),
-                        (lake.All(c => WavesBridge.IsSwimmableFishingWater(map, c)), "every lake cell is swimmable fishing water"),
+                        (lakeDeep.All(c => WavesBridge.IsSwimmableFishingWater(map, c)), "every deep lake cell is swimmable fishing water"),
                         (snorkeler.CanReach(lake.Last(), PathEndMode.OnCell, Danger.Some), "the snorkeler can swim to the far side of the lake"),
                         (!snorkeler.needs.joy.tolerances.BoredOf(SpearfishingDefOf.Spearfishing_Swimming), "the snorkeler is not bored of swimming")))
                 {
@@ -250,7 +256,7 @@ public class FreshwaterBatch : Batch
                 ctx.Setup($"Developer painted a spearfishing zone over the lake: {lakeZone?.Cells.Count ?? 0} cells");
                 float capacity = lakeZone?.FishCapacity ?? 0f, stock = lakeZone?.FishStock ?? 0f;
                 if (!Kit.Require(ctx, id,
-                        (lakeZone != null && lakeZone.Cells.Count == lake.Count, "the zone covers the lake"),
+                        (lakeZone != null && lakeZone.Cells.Count == lakeDeep.Count, "the zone covers the deep lake"),
                         (diver.CanReach(lake.Last(), PathEndMode.OnCell, Danger.Some), "the diver can swim to the far side of the lake"),
                         (SpearfishingUtility.Spear(diver) != null, "the diver holds a spear")))
                 {
@@ -259,9 +265,14 @@ public class FreshwaterBatch : Batch
                 }
                 var r = new TripResult();
                 foreach (var w in FishTrip(ctx, diver, lakeZone, r)) yield return w;
-                // One fish per cell of the walled lake, its own body of water (ADR 0013).
+                // One fish per cell of the walled lake, its own body of water (ADR 0013), the shallow rim outside the zone included.
                 float expectedCapacity = FishStockRules.Capacity(lake.Count);
+                var rim = lake.Where(Rim).ToList();
+                bool rimRefused = rim.All(c => map.zoneManager.ZoneAt(c) == null);
+                float rimDepth = rim.Max(c => MapComponent_FishStock.SwimDepthAt(map, c));
                 ctx.Begin(id).Subject(diver)
+                    .Expect("rimZoned", false).Expect("rimDepth", 0)
+                    .Observe("rimZoned", !rimRefused).Observe("rimDepth", rimDepth.ToString("0.000"))
                     .Expect("tripEnded", true).Expect("catchAshore", ">= 1").Expect("capacity", expectedCapacity).Expect("startStock", expectedCapacity)
                     .Expect("terrainUnder", "WaterDeep").Expect("ticksUnderOffZone", 0)
                     .Expect("rawFishCaught", ModsConfig.OdysseyActive ? "0 (Odyssey species)" : "= catch")
@@ -272,24 +283,27 @@ public class FreshwaterBatch : Batch
                     .Check(r.Seen && !r.TimedOut && r.CaughtAshore >= 1 && r.CaughtAshore == r.Caught &&
                            (ModsConfig.OdysseyActive ? r.RawCaught == 0 : r.RawCaught == r.Caught) &&
                            Kit.Near(capacity, expectedCapacity, 0.01f) && Kit.Near(stock, expectedCapacity, 0.01f) &&
-                           r.Dives >= 1 && r.TerrainUnder.All(t => t == TerrainDefOf.WaterDeep.defName) && r.TicksUnderOffZone == 0,
-                        "the diver did not fish the lake zone and bring the catch ashore, or the lake's capacity is not one fish per cell");
+                           r.Dives >= 1 && r.TerrainUnder.All(t => t == TerrainDefOf.WaterDeep.defName) && r.TicksUnderOffZone == 0 &&
+                           rimRefused && Kit.Near(rimDepth, 0f, 0.0001f),
+                        "the diver did not fish the lake zone and bring the catch ashore, or the lake's capacity is not one fish per cell of " +
+                        "deep water and shallow rim, or the rim was zoned or does not read as the shallowest depth");
             }
 
             // The river trip: the lake zone goes, the walled-off land above the divider becomes chest-deep river.
             {
                 const string id = "spearfishing.river-zone-trip";
                 lakeZone.Delete();
-                foreach (var c in river) map.terrainGrid.SetTerrain(c, TerrainDefOf.WaterMovingChestDeep);
+                foreach (var c in river) map.terrainGrid.SetTerrain(c, Rim(c) ? TerrainDefOf.WaterMovingShallow : TerrainDefOf.WaterMovingChestDeep);
                 Find.Selector.ClearSelection();
                 new Designator_ZoneAdd_Spearfishing().DesignateMultiCell(river);
                 var riverZone = map.zoneManager.AllZones.OfType<Zone_Spearfishing>().FirstOrDefault();
                 diver.workSettings.SetPriority(SpearfishingDefOf.Spearfishing, 1);
-                ctx.Setup($"Developer removed the lake zone, painted {river.Count} cells of WaterMovingChestDeep above the divider, zoned them " +
+                ctx.Setup($"Developer removed the lake zone, painted {riverDeep.Count} cells of WaterMovingChestDeep and {river.Count - riverDeep.Count} " +
+                          $"of WaterMovingShallow along the shore above the divider, zoned them " +
                           $"({riverZone?.Cells.Count ?? 0} cells) and set {diver.LabelShort}'s Spearfishing priority back to 1");
                 float capacity = riverZone?.FishCapacity ?? 0f, stock = riverZone?.FishStock ?? 0f;
                 if (!Kit.Require(ctx, id,
-                        (riverZone != null && riverZone.Cells.Count == river.Count, "the zone covers the river"),
+                        (riverZone != null && riverZone.Cells.Count == riverDeep.Count, "the zone covers the deep river"),
                         (SpearfishingUtility.IsDryLand(map, diver.Position), "the diver is ashore"),
                         (diver.CanReach(river.Last(), PathEndMode.OnCell, Danger.Some), "the diver can swim to the far side of the river")))
                 {
@@ -298,9 +312,14 @@ public class FreshwaterBatch : Batch
                 }
                 var r = new TripResult();
                 foreach (var w in FishTrip(ctx, diver, riverZone, r)) yield return w;
-                // One fish per cell of the walled river, its own body of water apart from the lake (ADR 0013).
+                // One fish per cell of the walled river, its own body of water apart from the lake (ADR 0013), its shallow rim included.
                 float expectedCapacity = FishStockRules.Capacity(river.Count);
+                var rim = river.Where(Rim).ToList();
+                bool rimRefused = rim.All(c => map.zoneManager.ZoneAt(c) == null);
+                float rimDepth = rim.Max(c => MapComponent_FishStock.SwimDepthAt(map, c));
                 ctx.Begin(id).Subject(diver)
+                    .Expect("rimZoned", false).Expect("rimDepth", 0)
+                    .Observe("rimZoned", !rimRefused).Observe("rimDepth", rimDepth.ToString("0.000"))
                     .Expect("tripEnded", true).Expect("catchAshore", ">= 1").Expect("capacity", expectedCapacity).Expect("startStock", expectedCapacity)
                     .Expect("terrainUnder", "WaterMovingChestDeep").Expect("ticksUnderOffZone", 0)
                     .Expect("rawFishCaught", ModsConfig.OdysseyActive ? "0 (Odyssey species)" : "= catch")
@@ -312,8 +331,10 @@ public class FreshwaterBatch : Batch
                     .Check(r.Seen && !r.TimedOut && r.CaughtAshore >= 1 && r.CaughtAshore == r.Caught &&
                            (ModsConfig.OdysseyActive ? r.RawCaught == 0 : r.RawCaught == r.Caught) &&
                            Kit.Near(capacity, expectedCapacity, 0.01f) && Kit.Near(stock, expectedCapacity, 0.01f) &&
-                           r.Dives >= 1 && r.TerrainUnder.All(t => t == TerrainDefOf.WaterMovingChestDeep.defName) && r.TicksUnderOffZone == 0,
-                        "the diver did not fish the river zone and bring the catch ashore, or the river's full capacity is not one fish per cell");
+                           r.Dives >= 1 && r.TerrainUnder.All(t => t == TerrainDefOf.WaterMovingChestDeep.defName) && r.TicksUnderOffZone == 0 &&
+                           rimRefused && Kit.Near(rimDepth, 0f, 0.0001f),
+                        "the diver did not fish the river zone and bring the catch ashore, or the river's full capacity is not one fish per cell " +
+                        "of chest-deep water and shallow rim, or the rim was zoned or does not read as the shallowest depth");
             }
 
             {

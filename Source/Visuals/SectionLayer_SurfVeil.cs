@@ -90,7 +90,8 @@ public class SectionLayer_SurfVeil : SectionLayer
 
     public override void DrawLayer()
     {
-        if (!SoftSurf.Applied || veil == null) return;
+        // Most sections hold no surf: they return before the guard.
+        if (!SoftSurf.Applied || veil == null || subMeshes.Count == 0) return;
         SoftSurfStep.Draw(this, section, static layer => layer.Draw(), "its veil layer threw while drawing"); // not translated
     }
 

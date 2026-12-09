@@ -11,7 +11,7 @@ public class JoyGiver_Snorkel : JoyGiver
 {
     public override Job TryGiveJob(Pawn pawn)
     {
-        if (!WavesBridge.SwimmingOn || !SpearfishingUtility.RestedForATrip(pawn)) return null;
+        if (!WavesBridge.SpearfishingAvailable || !SpearfishingUtility.RestedForATrip(pawn)) return null;
         // A map with no fishing water has nowhere to snorkel; skip the flood fill (up to ~11k cells) on every attempt.
         MapComponent_FishStock fishStock = MapComponent_FishStock.Of(pawn.Map);
         if (fishStock != null && fishStock.Stock.BodyCount == 0) return null;

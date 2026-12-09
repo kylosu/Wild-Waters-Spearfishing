@@ -31,9 +31,6 @@
       <Insulation_Heat>0</Insulation_Heat>
       <EquipDelay>3</EquipDelay>
     </statBases>
-    <equippedStatOffsets>
-      <Waves_WaterInsulation>20</Waves_WaterInsulation>
-    </equippedStatOffsets>
     <thingCategories>
       <li>ApparelMisc</li>
     </thingCategories>

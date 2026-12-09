@@ -39,8 +39,11 @@ public static partial class WavesBridge
 
     internal static void Initialize()
     {
-        api = BridgeFeature.Resolve("Waves API", () => ResolveApi(WavesApiType, WavesApiVersion, out wavesApi), // not translated
-            advice: "Spearfishing needs RimWorld: Waves 1.3.3 or later."); // not translated
+        // Waves is optional: without it nothing Waves-related is looked up or logged, and every feature chained to `api` is off
+        // (shallow-water mode). Loaded but too old, it logs the one warning below.
+        api = !ModsConfig.IsActive(WavesId) ? BridgeFeature.Absent("Waves API") // not translated
+            : BridgeFeature.Resolve("Waves API", () => ResolveApi(WavesApiType, WavesApiVersion, out wavesApi), // not translated
+                advice: "Deep-water swimming in Spearfishing needs RimWorld: Waves 1.3.3 or later."); // not translated
         swimCells = ApiFeature("swimmable sea cells", () => Bind(wavesApi, "IsSwimCell", out isSwimCell)); // not translated
         swimmingSetting = ApiFeature("Waves swimming setting", () => Bind(wavesApi, "SwimmingOn", out swimmingOn)); // not translated
         // Bound now, read during play: reading it runs Waves' material setup.
@@ -301,22 +304,62 @@ public static partial class WavesBridge
         return swimCells is { Available: true } && isSwimCell(map, cell);
     }
 
-    // Water spearfishing can use (ticket 24, ADR 0010): both ocean terrains, the vanilla deep lake and the chest-deep river.
-    // Defs are compared by reference, not by name, so a mod's look-alike terrain (Odyssey's toxic water, a marsh, a modded
-    // shallow) is never picked up by accident. Shallow freshwater is left out: colonists wade it, they don't swim.
+    // Water spearfishing can use (ticket 24, ADR 0010): both ocean terrains, the vanilla lake (deep and shallow) and river
+    // (chest-deep and shallow). Defs are compared by reference, not by name, so a mod's look-alike terrain (Odyssey's toxic
+    // water, a marsh, a modded shallow) is never picked up by accident. Shallow freshwater counts in every mode (waves-optional
+    // ticket 01), so a lake or river body keeps one shape whether or not Waves lets pawns swim; with Waves its swim test still
+    // calls that water wading, so zones there are refused.
     public static bool IsFishingWater(TerrainDef terrain) =>
-        terrain != null && (IsSea(terrain) || terrain == TerrainDefOf.WaterDeep || terrain == TerrainDefOf.WaterMovingChestDeep);
+        terrain != null && (IsSea(terrain) || IsDeepFreshwater(terrain) || terrain == TerrainDefOf.WaterShallow ||
+                            terrain == TerrainDefOf.WaterMovingShallow);
 
-    // Fishing water that Waves lets colonists swim in, out in the open: the cell every zone, dive, snorkel, fin and fish
-    // shadow check asks about. Waves decides which cells are swim water, so a lake or river counts wherever Waves lets pawns
-    // swim, and the sea only far enough from the beach. Water under a natural rock roof is cave water and never counts, in the
-    // sea too. Frozen water reads as ice, so it is never fishing water. Without the Waves lookup no cell qualifies.
+    // The fishing water list of saves from before shallow freshwater counted: the fish stock reconciles their saved fractions
+    // against it once on load.
+    public static bool WasFishingWaterBeforeShallowFreshwater(TerrainDef terrain) =>
+        terrain != null && (IsSea(terrain) || IsDeepFreshwater(terrain));
+
+    // River water, chest-deep or shallow, as the hatchery's release message names it.
+    public static bool IsRiver(TerrainDef terrain) =>
+        terrain == TerrainDefOf.WaterMovingChestDeep || terrain == TerrainDefOf.WaterMovingShallow;
+
+    // Water a diver can touch bottom in (the dive shadow keeps its full size there): shallow ocean, shallow lake, shallow river
+    // and chest-deep river. Deep ocean and deep lake are the deep water. Compared by reference like IsFishingWater.
+    public static bool IsShallowWater(TerrainDef terrain) =>
+        terrain != null && (terrain == TerrainDefOf.WaterOceanShallow || terrain == TerrainDefOf.WaterShallow ||
+                            terrain == TerrainDefOf.WaterMovingShallow || terrain == TerrainDefOf.WaterMovingChestDeep);
+
+    // Whether the Waves mod is loaded at all (soft surf's settings reason names it when it is not).
+    public static bool WavesLoaded => ModsConfig.IsActive(WavesId);
+
+    private static bool IsDeepFreshwater(TerrainDef terrain) =>
+        terrain == TerrainDefOf.WaterDeep || terrain == TerrainDefOf.WaterMovingChestDeep;
+
+    // Fishing water colonists can be in, out in the open: the cell every zone, dive, snorkel, fin and fish shadow check asks
+    // about, in both modes (waves-optional ticket 02). With Waves swimming Waves decides which cells are swim water, so a lake
+    // or river counts wherever Waves lets pawns swim, and the sea only far enough from the beach. In shallow-water mode it is
+    // the water vanilla lets pawns walk into: fishing water that is not impassable, which keeps out deep ocean and deep lake.
+    // Water under a natural rock roof is cave water and never counts, in the sea too. Frozen water reads as ice, so it is never
+    // fishing water.
     public static bool IsSwimmableFishingWater(Map map, IntVec3 cell)
     {
-        if (map == null || !cell.InBounds(map) || !IsFishingWater(map.terrainGrid.TerrainAt(cell))) return false;
-        if (UnderNaturalRoof(map, cell)) return false;
-        return swimCells is { Available: true } && isSwimCell(map, cell);
+        if (map == null || !cell.InBounds(map)) return false;
+        TerrainDef terrain = map.terrainGrid.TerrainAt(cell);
+        if (!IsFishingWater(terrain) || UnderNaturalRoof(map, cell)) return false;
+        return WavesSwimming ? isSwimCell(map, cell) : IsWadable(terrain);
     }
+
+    private static bool IsWadable(TerrainDef terrain) => terrain.passability != Traversability.Impassable;
+
+    // Whether colonists can get into the water at a cell at all, fishing zone or not (IsSwimmableFishingWater is false for wading
+    // water near the beach with Waves swimming, so it can't answer this). With Waves swimming they swim anywhere in the sea; in
+    // shallow-water mode only where vanilla lets them walk, so urchins there must not graze deep reef nobody can cull.
+    public static bool ColonistsCanEnter(Map map, IntVec3 cell) =>
+        map != null && cell.InBounds(map) && (WavesSwimming || IsWadable(map.terrainGrid.TerrainAt(cell)));
+
+    // Whether colonists can walk into deep ocean or deep lake: read from the terrain, never from which mod is loaded, so any mod
+    // that makes deep water passable counts (ADR 0029).
+    public static bool DeepWaterWalkable =>
+        IsWadable(TerrainDefOf.WaterOceanDeep) || IsWadable(TerrainDefOf.WaterDeep);
 
     // Why a cell is not swimmable fishing water, for the zone tool's message; None when it is.
     public static FishingWaterRefusal RefusalAt(Map map, IntVec3 cell)
@@ -332,19 +375,26 @@ public static partial class WavesBridge
         if (terrain is { IsWater: true } && terrain.toxicBuildupFactor > 0f) return FishingWaterRefusal.Toxic;
         if (terrain == TerrainDefOf.Marsh) return FishingWaterRefusal.Marsh;
         if (terrain is not { IsWater: true }) return FishingWaterRefusal.Land;
-        if (swimCells is not { Available: true }) return FishingWaterRefusal.NotSwimmable;
         if (UnderNaturalRoof(map, cell)) return FishingWaterRefusal.Cave;
-        if (terrain == TerrainDefOf.WaterShallow || terrain == TerrainDefOf.WaterMovingShallow || IsFishingWater(terrain))
+        // Shallow-water mode: what is left of fishing water is what vanilla keeps impassable, deep ocean and deep lake.
+        if (!WavesSwimming) return IsFishingWater(terrain) ? FishingWaterRefusal.TooDeep : FishingWaterRefusal.NotSwimmable;
+        if (swimCells is not { Available: true }) return FishingWaterRefusal.NotSwimmable;
+        // Fishing water Waves calls wading water: shallow lake and river, and shallow ocean near the beach.
+        if (IsFishingWater(terrain))
             return FishingWaterRefusal.Shallow;
         return FishingWaterRefusal.NotSwimmable;
     }
 
     private static bool UnderNaturalRoof(Map map, IntVec3 cell) => map.roofGrid.RoofAt(cell) is { isNatural: true };
 
-    // Whether spearfishing can go ahead: Waves' swimming setting is on and the bridge can read it and Waves' swimmable cells.
-    // Without either lookup this reports off, so spearfishing work stops politely instead of sending divers into water the
-    // bridge can't judge (ticket 13). The work giver and the dive trip both gate on it.
-    public static bool SwimmingOn => swimCells is { Available: true } && swimmingSetting is { Available: true } && swimmingOn();
+    // Waves swimming: Waves' API, its swimmable-cell lookup and its swimming setting are all bound, and the setting is on.
+    // Anything else (no Waves, an older one, a lookup missing, the setting off) is shallow-water mode, where colonists wade
+    // the water vanilla lets them into. Read live on every question, never cached: the player can flip Waves' setting mid-game.
+    public static bool WavesSwimming => swimCells is { Available: true } && swimmingSetting is { Available: true } && swimmingOn();
+
+    // Whether spearfishing can go ahead. True in both modes: shallow-water mode is a reduced spearfishing, not none. The work
+    // giver, the dive trip, snorkeling, the right-click order, reef frame work and the urchin cull all gate on it.
+    public static bool SpearfishingAvailable => true;
 
     // ---- Divers stay out at sea ----------------------------------------------------------------------------------------
     // Every 90 ticks Waves sends idle pawns in deep water ashore. A diver or snorkeler holding still looks idle to it, so the
@@ -386,7 +436,7 @@ public static partial class WavesBridge
     private static bool OnSeaTrip(Pawn pawn) => pawn.jobs?.curDriver is JobDriver_SeaTrip || StaysInWater.Keeps(pawn);
 
     // Whether exhausted buoy wearers are kept afloat.
-    public static bool StayAfloatOn => stayAfloat is { Available: true };
+    public static bool StayAfloatOn => WavesSwimming && stayAfloat is { Available: true };
 
     // A swim cell in deep water, where Waves exhausts and drowns swimmers. False without the stay-afloat feature.
     public static bool IsDeepSwimCell(Map map, IntVec3 cell) =>
@@ -419,9 +469,9 @@ public static partial class WavesBridge
         waterTemperature = ApiFeature("water temperature", () => Bind(wavesApi, "WaterTemperature", out wavesWaterTemperature)); // not translated
     }
 
-    // Whether Waves' swim limits (deep-water exhaustion and cold) are on. Without the lookup this reports Waves' default (on),
-    // so divers stay careful.
-    public static bool SwimLimitsOn => swimLimitsSetting is not { Available: true } || swimLimitsOn();
+    // Whether Waves' swim limits (deep-water exhaustion and cold) are on. Off in shallow-water mode, where nobody swims. With
+    // Waves swimming but without the lookup this reports Waves' default (on), so divers stay careful.
+    public static bool SwimLimitsOn => WavesSwimming && (swimLimitsSetting is not { Available: true } || swimLimitsOn());
 
     // Rest a pawn loses per tick to Waves while in deep water, after their swim stamina. Zero with Waves' limits off. Without
     // the lookup, Waves' known rate, unscaled.
@@ -467,4 +517,5 @@ public enum FishingWaterRefusal
     Marsh,
     Cave,
     NotSwimmable,
+    TooDeep,
 }

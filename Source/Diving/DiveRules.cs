@@ -24,9 +24,42 @@ public static class DiveRules
     // 100 an hour at sea. It was 40 (about 400 an hour), which made a safe day of fishing a fast way to train Melee.
     public const float SkillXpPerRoll = 10f;
 
-    // Moving under the water: the next waypoint is this many cells away, in a straight line over allowed water.
-    public const float UnderwaterWaypointMin = 2f;
-    public const float UnderwaterWaypointMax = 4.2f;
+    // Moving under the water: the next waypoint is this many cells away, in a straight line over allowed water. Longer
+    // swims read calmer than many short hops (water-feel ticket 01; it was 2 to 4.2).
+    public const float UnderwaterWaypointMin = 3f;
+    public const float UnderwaterWaypointMax = 6.2f;
+
+    // When none of the far draws is water the diver may swim (a small zone, or one barely past the dive shore rule): a
+    // second draw this near, so the diver drifts about the little water it has instead of hanging still.
+    public const float UnderwaterNearWaypointMin = 1.5f;
+    public const float UnderwaterNearWaypointMax = 3f;
+
+    // Water-feel ticket 01: the fewest game ticks a step onto water may take on a sea trip, so swimmers move calmly in every
+    // mode. Without a floor, shallow water and the modes without Waves let a diver jog at 2 to 5 cells a second. Under the
+    // water about 0.6 cells a second, which is what Waves' deep water already gives; at the surface about 1.2. A diagonal
+    // step takes the square root of two times as long. Water that already costs more, such as Waves' deep sea, is unchanged.
+    public const float UnderwaterTicksPerCellMin = 100f;
+    public const float SurfaceTicksPerCellMin = 50f;
+
+    public static float MoveTicksFloor(bool underwater, bool diagonal) =>
+        (underwater ? UnderwaterTicksPerCellMin : SurfaceTicksPerCellMin) * (diagonal ? 1.41421f : 1f);
+
+    // Water-feel ticket 01: how far from land a dive or a freedive may go under, in steps (8-connected) from the nearest
+    // cell that is not fishing water, so 1 is water touching land. A river is narrow, so it needs less, or no river could be
+    // fished. Shoal fish keep off the cells touching land.
+    public const int DiveShoreSteps = 3;
+    public const int RiverDiveShoreSteps = 2;
+    public const int FishShoreSteps = 2;
+
+    public static int DiveShoreStepsFor(bool river) => river ? RiverDiveShoreSteps : DiveShoreSteps;
+
+    // A river's fish may swim by the bank, or a narrow river would have none.
+    public static int FishShoreStepsFor(bool river) => river ? 1 : FishShoreSteps;
+
+    // Whether a cell `steps` from land is deep enough to dive at. A zone with no cell that deep dives at its deepest instead,
+    // so `deepestInZone` lowers the bar to what the zone has.
+    public static bool DeepEnoughToDive(int steps, bool river, int deepestInZone = int.MaxValue) =>
+        steps >= System.Math.Min(DiveShoreStepsFor(river), System.Math.Max(1, deepestInZone));
 
     // Rest needed to start a trip: Waves drains Rest in deep water, and an exhausted swimmer drowns. Kept well above the
     // Rest needed to swim home from a typical zone, so a trip gets some dives in before the safety exit.

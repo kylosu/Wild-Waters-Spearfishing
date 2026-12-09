@@ -49,7 +49,7 @@ public class WorkGiver_BuildReefFrame : WorkGiver_Scanner
     }
 
     public override bool ShouldSkip(Pawn pawn, bool forced = false) =>
-        !FishStockManagement.On || !WavesBridge.SwimmingOn || !AnyFrame(pawn.Map) ||
+        !FishStockManagement.On || !WavesBridge.SpearfishingAvailable || !AnyFrame(pawn.Map) ||
         !SpearfishingUtility.RestedForATrip(pawn) || DiveSafety.TooColdToStart(pawn);
 
     private static bool AnyFrame(Map map)

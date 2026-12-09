@@ -32,6 +32,7 @@ public class VisualsSlowBatch : Batch
     public override IReadOnlyList<PlannedCase> Plan { get; } = new[]
     {
         new PlannedCase("spearfishing.visuals-dive-shadow-follows-depth", Levels.PlayerWorkflow),
+        new PlannedCase("spearfishing.visuals-dive-shadow-full-size-in-shallow-river", Levels.PlayerWorkflow),
         new PlannedCase("spearfishing.visuals-dive-shadow-heading", Levels.PlayerWorkflow),
         new PlannedCase("spearfishing.visuals-dive-shadow-turns-about-body", Levels.PlayerWorkflow),
         new PlannedCase("spearfishing.visuals-dive-shadow-blur-follows-depth", Levels.Mechanical),
@@ -75,7 +76,7 @@ public class VisualsSlowBatch : Batch
 
         if (!Kit.Require(ctx, "spearfishing.visuals-dive-shadow-follows-depth",
                 (zone != null && zone.Cells.Count == sea.Count, "the spearfishing zone covers the sea strip"),
-                (WavesBridge.SwimmingOn, "Waves swimming is on"),
+                (WavesBridge.WavesSwimming, "Waves swimming is on"),
                 (DiveVisuals.On, "the dive visuals setting is on")))
         {
             Kit.SkipRemaining(ctx, this, "the visuals setup failed", CoverageReasons.Blocked);
@@ -86,7 +87,56 @@ public class VisualsSlowBatch : Batch
         if (new[] { "dive-shadow-follows-depth", "dive-shadow-heading", "dive-shadow-turns-about-body", "dive-shadow-blur-follows-depth", "fish-blur-follows-depth" }
                 .Any(c => ctx.Selected("spearfishing.visuals-" + c)))
             foreach (var wait in DepthAndHeading(ctx, diver, area, sea)) yield return wait;
+        if (ctx.Selected("spearfishing.visuals-dive-shadow-full-size-in-shallow-river"))
+            foreach (var wait in ShallowOceanDive(ctx, diver, area, sea)) yield return wait;
         foreach (var wait in EveryWater(ctx, diver, area, sea, land)) yield return wait;
+    }
+
+    // Waves-optional ticket 05, round 2: with Waves swimming on, a dive over shallow river water (chest-deep, which Waves lets pawns swim in;
+    // painted shallow ocean never counted as a swim cell here) keeps the dive shadow at full size for the whole dive, deep water shrinks it, and a still of the
+    // dive is taken for the author. The patch is painted back to deep ocean afterwards.
+    private IEnumerable<Wait> ShallowOceanDive(BatchContext ctx, Pawn diver, CellRect area, List<IntVec3> sea)
+    {
+        var map = ctx.Map;
+        diver.workSettings.SetPriority(SpearfishingDefOf.Spearfishing, 0);
+        if (diver.jobs.curDriver is JobDriver_SeaTrip) diver.jobs.EndCurrentJob(Verse.AI.JobCondition.InterruptForced);
+        int z = area.minZ + Height / 2;
+        var patch = sea.Where(c => c.x - area.minX >= Land + 4 && c.x - area.minX <= Land + 9).ToList();
+        foreach (var c in patch) map.terrainGrid.SetTerrain(c, TerrainDefOf.WaterMovingChestDeep);
+        var spot = new IntVec3(area.minX + Land + 7, 0, z);
+        bool swimmable = WavesBridge.IsSwimmableFishingWater(map, spot);
+        ctx.Setup($"Developer painted {patch.Count} cells of WaterMovingChestDeep (shallow river, which Waves swims in); the dive spot {spot} is swimmable fishing water: {swimmable}");
+        diver.jobs.StartJob(JobMaker.MakeJob(SpearfishingDefOf.Spearfishing_Spearfish, spot), Verse.AI.JobCondition.InterruptForced);
+        int ticksUnder = 0, ticksInShallow = 0;
+        float smallest = float.MaxValue;
+        void Watch()
+        {
+            if (diver.jobs.curDriver is not JobDriver_DiveTrip { Submerged: true }) return;
+            ticksUnder++;
+            if (!WavesBridge.IsShallowWater(diver.Position.GetTerrain(map))) return;
+            ticksInShallow++;
+            smallest = Mathf.Min(smallest, DiveVisuals.DiveShadowScaleOf(diver));
+        }
+        var tick = Kit.All(Kit.KeepRested(diver), Watch);
+        var under = Wait.Until(() => diver.jobs.curDriver is JobDriver_DiveTrip { Submerged: true }, 3000, tick);
+        yield return under;
+        var stills = new List<string>();
+        if (!under.TimedOut)
+        {
+            yield return Wait.Frames(40);
+            foreach (var w in DiveStills.Shoot(diver, ReefBatch.RunDir(), "dive-waves-swimming-shallow-river-diving", stills)) yield return w;
+            var surfaced = Wait.Until(() => diver.jobs.curDriver is JobDriver_DiveTrip { AtDiveSpot: true, Submerged: false }, 3000, tick);
+            yield return surfaced;
+        }
+        diver.workSettings.SetPriority(SpearfishingDefOf.Spearfishing, 0);
+        if (diver.jobs.curDriver is JobDriver_DiveTrip) diver.jobs.EndCurrentJob(Verse.AI.JobCondition.InterruptForced);
+        foreach (var c in patch) map.terrainGrid.SetTerrain(c, TerrainDefOf.WaterOceanDeep);
+        ctx.Begin("spearfishing.visuals-dive-shadow-full-size-in-shallow-river").Subject(diver)
+            .Expect("swimmable", true).Expect("ticksUnderInShallowWater", "> 0").Expect("smallestShadowScale", ">= 0.999")
+            .Observe("swimmable", swimmable).Observe("ticksUnder", ticksUnder).Observe("ticksUnderInShallowWater", ticksInShallow)
+            .Observe("smallestShadowScale", ticksInShallow > 0 ? smallest.ToString("0.000", CultureInfo.InvariantCulture) : "none").Observe("stills", stills.Count)
+            .Evidence("Scale is the shadow's size against its size just under the surface, read every tick of a dive over shallow ocean with Waves swimming on; the deep-water shrink is the case above.")
+            .Check(swimmable && ticksInShallow > 0 && smallest >= 0.999f, "the dive shadow shrank over shallow ocean, or the dive did not happen over it");
     }
 
     // Ticket 22: under the water the dive shadow's bottom follows the water under the diver and the shadow turns to the way
@@ -196,8 +246,9 @@ public class VisualsSlowBatch : Batch
         diver.pather.StopDead();
 
         static string F(float v) => float.IsNaN(v) ? "none" : v.ToString("0.000", CultureInfo.InvariantCulture); // not translated
+        // The chest-deep band is shallow water, where the shadow keeps its full size, 1.35 (waves-optional ticket 05, round 2).
         bool depthOk = !float.IsNaN(bottomDeep) && !float.IsNaN(bottomShallow) && !float.IsNaN(bottomDeepAgain) &&
-                       bottomShallow > bottomDeep + 0.05f && bottomDeepAgain < bottomShallow - 0.05f;
+                       bottomShallow > bottomDeep + 0.05f && bottomDeepAgain < bottomShallow - 0.05f && bottomShallow >= 1.34f;
         ctx.Begin("spearfishing.visuals-dive-shadow-follows-depth").Subject(diver)
             .Expect("bottomSizeShallow", "> bottomSizeDeep + 0.05").Expect("bottomSizeDeepAgain", "< bottomSizeShallow - 0.05")
             .Expect("swimDepthShallow", 0)

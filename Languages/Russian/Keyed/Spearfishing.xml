@@ -8,6 +8,8 @@
 	<Spearfishing_ZoneRefused_Frozen>Эта вода покрыта льдом.</Spearfishing_ZoneRefused_Frozen>
 	<Spearfishing_ZoneRefused_Toxic>Эта вода токсична. Здесь никто не ныряет.</Spearfishing_ZoneRefused_Toxic>
 	<Spearfishing_ZoneRefused_Marsh>Болото слишком мелкое и илистое для плавания.</Spearfishing_ZoneRefused_Marsh>
+	<Spearfishing_ZoneRefused_TooDeep>Эта вода слишком глубока, чтобы идти по ней вброд без Waves.</Spearfishing_ZoneRefused_TooDeep>
+	<Spearfishing_ZoneRefused_TooDeepWavesLoaded>Эта вода слишком глубока, чтобы идти по ней вброд. Плавание в Waves выключено или недоступно.</Spearfishing_ZoneRefused_TooDeepWavesLoaded>
 	<Spearfishing_ZoneRefused_Cave>Эта вода находится под каменной крышей. Для подводной охоты нужна открытая вода.</Spearfishing_ZoneRefused_Cave>
 	<Spearfishing_ZoneRefused_NotSwimmable>Колонисты не плавают в этой воде.</Spearfishing_ZoneRefused_NotSwimmable>
 	<Spearfishing_ZoneFishStock>Рыбный запас: {0} ({1} из {2} рыб)</Spearfishing_ZoneFishStock>
@@ -30,6 +32,9 @@
 	<Spearfishing_RestoreRefused_NotSea>Восстановить можно только морское дно, но не сушу, озёра или реки.</Spearfishing_RestoreRefused_NotSea>
 	<Spearfishing_RestoreRefused_NotBare>Это морское дно уже стало рифом или ламинарией.</Spearfishing_RestoreRefused_NotBare>
 	<Spearfishing_RestoreRefused_Recovering>Это дно уже зарастает после истребления морских ежей.</Spearfishing_RestoreRefused_Recovering>
+	<Spearfishing_SettingShallowWaterMode>Без Waves ловить рыбу можно только на мелководье. RimWorld: Waves добавляет глубокую воду.</Spearfishing_SettingShallowWaterMode>
+	<Spearfishing_SettingShallowWaterModeWavesLoaded>Ловить рыбу можно только на мелководье, пока плавание в Waves выключено или недоступно.</Spearfishing_SettingShallowWaterModeWavesLoaded>
+	<Spearfishing_SettingDeepWaterWading>Колонисты заходят в глубокую воду пешком, чтобы ловить рыбу. RimWorld: Waves заставляет их плавать.</Spearfishing_SettingDeepWaterWading>
 	<Spearfishing_SettingDiveVisuals>Визуальные эффекты нырка</Spearfishing_SettingDiveVisuals>
 	<Spearfishing_SettingDiveVisualsDesc>Во время нырка ныряльщики скрываются под водой, вокруг них кружат тени рыб, а пронзённая рыба вызывает небольшую вспышку. Плавающие пешки рисуются лицом вниз, а у нырков есть собственные звуки. Выключите, чтобы ныряльщики и сноркелисты оставались на виду, плавающие пешки рисовались так, как их рисует Waves, и звуки нырков не воспроизводились. Улов и акулы от этого не меняются.</Spearfishing_SettingDiveVisualsDesc>
 	<Spearfishing_SettingFetchDiveGear>Охотники берут снаряжение для ныряния</Spearfishing_SettingFetchDiveGear>
@@ -39,6 +44,7 @@
 	<Spearfishing_SettingSoftSurfSwell>Зыбь</Spearfishing_SettingSoftSurfSwell>
 	<Spearfishing_SettingSoftSurfSwellDesc>Добавляет плавную зыбь, катящуюся по открытому морю, которая у берега превращается в валы Waves.</Spearfishing_SettingSoftSurfSwellDesc>
 	<Spearfishing_SettingSoftSurfUnavailable>Недоступно: в этой версии Waves нет того, что нужно мягкому прибою, поэтому показан собственный прибой Waves.</Spearfishing_SettingSoftSurfUnavailable>
+	<Spearfishing_SettingSoftSurfNoWaves>Недоступно: мягкому прибою нужен RimWorld: Waves.</Spearfishing_SettingSoftSurfNoWaves>
 	<Spearfishing_SettingSoftSurfUntested>Не проверено с Waves {0}, поэтому показан собственный прибой Waves. Отметьте, чтобы всё же попробовать.</Spearfishing_SettingSoftSurfUntested>
 	<Spearfishing_SoftSurfTripped>Мягкий прибой столкнулся с проблемой и отключён до конца этого сеанса, поэтому вернулся собственный прибой Waves. Настройка остаётся включённой, и мягкий прибой попробует снова при следующем запуске игры.</Spearfishing_SoftSurfTripped>
 	<Spearfishing_SettingSoftSurfUntestedDesc>Мягкий прибой не проверялся с Waves {0}, поэтому он остаётся выключенным, пока вы не отметите его здесь. Отметка включает его только для Waves {0}: после следующего обновления Waves он снова выключится, пока вы не отметите его снова.</Spearfishing_SettingSoftSurfUntestedDesc>

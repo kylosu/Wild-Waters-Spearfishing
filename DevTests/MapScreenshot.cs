@@ -8,8 +8,16 @@ using Verse;
 
 namespace Spearfishing.DevTests;
 
+// A batch whose cases all need Waves loaded: without it (--mods no-waves) the wrapper below reports each as not applicable
+// and runs none of the batch. Waves loaded but broken (the waves-no-* sets) is left to the batch's own preconditions.
+public interface INeedsWaves { }
+
 // Ends a batch with one screenshot of its test map, so a run shows at a glance that the map was drawn (after a test window
 // left open on a black-looking map was mistaken for a broken game). Wraps the batch rather than editing each one.
+//
+// Also, for every batch: the runner starts each segment even when an earlier one gave up before its reload (a failed setup,
+// which skips the remaining cases), so a segment with every case already recorded is not run. Recording one twice throws
+// and ends the batch early.
 //
 // Ticket 39: only in the seam tier. A run-all takes it for every batch, and a batch outside run-all (the compat batches under
 // their own --mods, the promo and look batches) always does; a run-all batch run on its own in the ticket tier skips it,
@@ -19,6 +27,9 @@ public sealed class MapScreenshot : Batch
 {
     private readonly Batch inner;
     private bool capture = true;
+
+    internal const string NeedsWavesReason = "needs RimWorld: Waves (patrickschwarzer.waves)"; // not translated
+    internal static bool WavesLoaded => ModsConfig.IsActive("patrickschwarzer.waves"); // not translated
 
     public MapScreenshot(Batch inner) => this.inner = inner;
 
@@ -39,7 +50,14 @@ public sealed class MapScreenshot : Batch
     public override int SegmentCount => inner.SegmentCount + (capture ? 1 : 0);
 
     public override IEnumerable<Wait> Segment(int index, BatchContext ctx) =>
-        index < inner.SegmentCount ? inner.Segment(index, ctx) : Capture(ctx);
+        index < inner.SegmentCount ? Run(index, ctx) : Capture(ctx);
+
+    private IEnumerable<Wait> Run(int index, BatchContext ctx)
+    {
+        if (inner is INeedsWaves && !WavesLoaded) Kit.SkipRemaining(ctx, inner, NeedsWavesReason, CoverageReasons.NotApplicable);
+        if (inner.Plan.All(p => ctx.ResultOf(p.Id) is { } result && result != Results.Running)) yield break;
+        foreach (var wait in inner.Segment(index, ctx)) yield return wait;
+    }
 
     private IEnumerable<Wait> Capture(BatchContext ctx)
     {

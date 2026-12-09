@@ -130,6 +130,14 @@ public abstract class JobDriver_SeaTrip : JobDriver
         waypoints.Clear();
         for (int i = 0; i < WaypointDraws; i++) waypoints.Add(here + GenRadial.RadialPattern[Rand.Range(from, to)]);
         waypoints.RemoveAll(c => !c.InBounds(Map) || !cellOk(c) || !LineAllowed(here, c, cellOk));
+        if (waypoints.Count == 0)
+        {
+            // No far draw is open water: draw again close by, so a diver with little room drifts instead of hanging still.
+            from = GenRadial.NumCellsInRadius(DiveRules.UnderwaterNearWaypointMin);
+            to = GenRadial.NumCellsInRadius(DiveRules.UnderwaterNearWaypointMax);
+            for (int i = 0; i < WaypointDraws; i++) waypoints.Add(here + GenRadial.RadialPattern[Rand.Range(from, to)]);
+            waypoints.RemoveAll(c => !c.InBounds(Map) || !cellOk(c) || !LineAllowed(here, c, cellOk));
+        }
         if (stalk)
         {
             // The last stalking path is over: did it end nearer a shoal than it began? Developer diagnostics only.
@@ -151,9 +159,29 @@ public abstract class JobDriver_SeaTrip : JobDriver
                 return;
             }
         }
-        // Ticket 21's waypoint: the first of the draws that passes every test.
+        // Ticket 21's waypoint: the first of the draws that passes every test, taking first those nearest the way the pawn
+        // was already swimming, so it swims on in long, gentle curves instead of darting about (water-feel ticket 01). A
+        // stable sort of the same draws, so the number of draws never changes (ADR 0002).
+        if (lastSwim != IntVec3.Zero)
+        {
+            IntVec3 last = lastSwim;
+            waypoints.SortStable((a, b) => Turn(last, a - here).CompareTo(Turn(last, b - here)));
+        }
         IntVec3 next = FirstGoodWaypoint(waypointOk);
-        if (next.IsValid) pawn.pather.StartPath(next, PathEndMode.OnCell);
+        if (!next.IsValid) return;
+        lastSwim = next - here;
+        pawn.pather.StartPath(next, PathEndMode.OnCell);
+    }
+
+    // Unsaved: the last underwater move's offset, the way the pawn swims on; zero before the first.
+    private IntVec3 lastSwim = IntVec3.Zero;
+
+    // How far a move turns from the last one, as 1 minus the cosine of the angle between them: 0 straight on, 2 straight back.
+    private static float Turn(IntVec3 last, IntVec3 move)
+    {
+        float dot = last.x * move.x + last.z * move.z;
+        float lengths = UnityEngine.Mathf.Sqrt((float)(last.x * last.x + last.z * last.z) * (move.x * move.x + move.z * move.z));
+        return lengths > 0f ? 1f - dot / lengths : 0f;
     }
 
     // waypointOk and reachability are the dear tests, so they run last and only until a waypoint passes.
@@ -235,13 +263,14 @@ public abstract class JobDriver_SeaTrip : JobDriver
 
     protected override IEnumerable<Toil> MakeNewToils()
     {
-        this.FailOn(() => !WavesBridge.SwimmingOn);
+        this.FailOn(() => !WavesBridge.SpearfishingAvailable);
 
         Toil headHome = HeadHome();
         var atSea = new List<Toil>(AtSeaToils(headHome));
         swimToSpotToil = atSea.Count > 0 ? atSea[0] : null;
         // Runs when the toils are built: at the trip's start and again after a load. Cosmetic only (ADR 0002).
         DiveVisuals.Register(this);
+        SeaTripHooks.Notify_Trip(this);
         // From the toil, not the frame clock, so no dive is missed at high speed and a load mid-dive plays nothing.
         if (diveToil != null)
         {
@@ -262,6 +291,9 @@ public abstract class JobDriver_SeaTrip : JobDriver
         foreach (Toil toil in atSea) yield return toil;
         yield return headHome;
         Toil swimHome = Toils_Goto.GotoCell(ShoreInd, PathEndMode.OnCell);
+        // The swimming flag shallow-water mode sets at the spot (DiveVisuals.TickPosture) goes before the first step home, so the
+        // walk out is drawn wading even when this toil ends before its first tick.
+        swimHome.AddPreInitAction(() => job.swimming = false);
         swimHome.AddPreTickAction(() => DiveVisuals.TickPosture(this));
         // Ashore the posture no longer ticks, so the last look in the water must not carry up the beach.
         swimHome.AddFinishAction(() => PostureFaceDown = false);

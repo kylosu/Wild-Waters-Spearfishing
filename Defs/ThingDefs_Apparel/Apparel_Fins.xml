@@ -22,8 +22,6 @@
     </statBases>
     <equippedStatOffsets>
       <Spearfishing_SwimSpeed>0.25</Spearfishing_SwimSpeed>
-      <!-- Waves' stat: Rest drains in deep water at Waves' rate divided by this, 1.25 with the fins. -->
-      <Waves_SwimStamina>0.25</Waves_SwimStamina>
     </equippedStatOffsets>
     <thingCategories>
       <li>ApparelMisc</li>

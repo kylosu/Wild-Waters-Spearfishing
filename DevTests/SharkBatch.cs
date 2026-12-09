@@ -216,7 +216,7 @@ public class SharkBatch : Batch
         const string id = "spearfishing.shark-bites-and-takes-catch";
         var map = ctx.Map;
         var diver = Diver(ctx, start, SpearfishingDefOf.Spearfishing_PoleSpear, SkillDefOf.Melee);
-        if (!Kit.Require(ctx, id, (zone != null && zone.WorthADive, "the deep-ocean zone is worth a dive"), (WavesBridge.SwimmingOn, "Waves swimming is on")))
+        if (!Kit.Require(ctx, id, (zone != null && zone.WorthADive, "the deep-ocean zone is worth a dive"), (WavesBridge.WavesSwimming, "Waves swimming is on")))
         {
             Retire(ctx, diver);
             yield break;

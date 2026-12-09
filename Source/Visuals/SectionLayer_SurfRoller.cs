@@ -90,7 +90,8 @@ public class SectionLayer_SurfRoller : SectionLayer
 
     public override void DrawLayer()
     {
-        if (!SoftSurf.Applied) return;
+        // Most sections hold no surf: they return before the guard.
+        if (!SoftSurf.Applied || subMeshes.Count == 0) return;
         SoftSurfStep.Draw(this, section, static layer => layer.Draw(), "its roller layer threw while drawing"); // not translated
     }
 

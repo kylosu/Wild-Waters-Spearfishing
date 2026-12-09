@@ -97,8 +97,8 @@ public static class Buoy
     // job is the pawn's own: needs, think-tree overrides, Waves' idle swimmers being sent ashore.
     private static bool MayReplaceFloatHome(Pawn pawn, Job newJob) => pawn.Drafted || pawn.Downed || pawn.Dead || newJob.playerForced;
 
-    [HarmonyPatch(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.StartJob))]
-    private static class KeepSwimmingHome
+    // On Pawn_JobTracker.StartJob, attached only while a sea trip or float home runs (SeaTripHooks).
+    internal static class KeepSwimmingHome
     {
         // Outside a float home this is one type test per job start.
         private static bool Prefix(Pawn_JobTracker __instance, Job newJob) =>
@@ -106,9 +106,9 @@ public static class Buoy
     }
 
     // Vanilla's collapse from exhaustion runs from Need_Rest on its own schedule and posts "fell asleep" even if the job it
-    // starts is refused, so it is turned off at its source while the pawn swims home.
-    [HarmonyPatch(typeof(Need_Rest), "CanInvoluntarilySleep")]
-    private static class NoCollapseWhileFloating
+    // starts is refused, so it is turned off at its source while the pawn swims home. On Need_Rest.CanInvoluntarilySleep,
+    // attached only while a sea trip or float home runs (SeaTripHooks).
+    internal static class NoCollapseWhileFloating
     {
         private static void Postfix(Pawn pawn, ref bool __result)
         {

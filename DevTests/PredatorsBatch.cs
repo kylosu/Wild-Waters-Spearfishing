@@ -19,7 +19,7 @@ namespace Spearfishing.DevTests;
 // registry at a chosen cell (the incident worker picks a random one; ticket 01's spearfishing-threats batch covers firing),
 // and the count is set directly where a case needs a known one. Waves' developer test temperature pins the water at 20 C
 // for the diver, who is held rested.
-public class PredatorsBatch : Batch
+public class PredatorsBatch : Batch, INeedsWaves
 {
     private const int Width = 20, Height = 12, Land = 6, TripLimit = 30000;
     private const float WarmSea = 20f;

@@ -139,6 +139,22 @@ public class Zone_Spearfishing : Zone
     // Long enough that a busy diver doesn't search again every work check, short enough to notice new land or a new wall.
     private const int EdgeCellsKeepTicks = 2500;
 
+    // Water-feel ticket 01: the most steps from shore of any swimmable cell in the zone, so a zone with no water deep enough
+    // to dive at still dives at its deepest. Kept as long as the edge cells.
+    public int DeepestShoreSteps()
+    {
+        if (deepestSteps >= 0 && Find.TickManager.TicksGame - deepestStepsTick < EdgeCellsKeepTicks) return deepestSteps;
+        Map map = Map;
+        deepestSteps = 0;
+        foreach (IntVec3 c in cells)
+            if (WavesBridge.IsSwimmableFishingWater(map, c))
+                deepestSteps = System.Math.Max(deepestSteps, MapComponent_FishStock.ShoreStepsAt(map, c));
+        deepestStepsTick = Find.TickManager.TicksGame;
+        return deepestSteps;
+    }
+
+    private int deepestSteps = -1, deepestStepsTick;
+
     [Unsaved] private List<IntVec3> edgeCells;
     [Unsaved] private int edgeCellsTick;
 
@@ -160,6 +176,7 @@ public class Zone_Spearfishing : Zone
         int before = cells.Count;
         base.AddCell(c);
         edgeCells = null;
+        deepestSteps = -1;
         if (fishStock != null && cells.Count > before) fishStock.Add(Map.cellIndices.CellToIndex(c));
     }
 
@@ -168,6 +185,7 @@ public class Zone_Spearfishing : Zone
         int before = cells.Count;
         base.RemoveCell(c);
         edgeCells = null;
+        deepestSteps = -1;
         if (fishStock != null && cells.Count < before) fishStock.Remove(Map.cellIndices.CellToIndex(c));
     }
 

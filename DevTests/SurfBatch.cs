@@ -27,7 +27,7 @@ namespace Spearfishing.DevTests;
 // made the current map and removed at the end. The case turns the setting on and off through SoftSurf.Set, the call the
 // settings row makes, and always turns it off again. Waves' six surf materials are read by reflection on WaveMaterials;
 // a blank texture is the 1x1 one soft surf puts in their place.
-public class SurfBatch : Batch
+public class SurfBatch : Batch, INeedsWaves
 {
     private const int GeneratedSize = 150, ZoneRadius = 5;
     private const float WarmSea = 20f;

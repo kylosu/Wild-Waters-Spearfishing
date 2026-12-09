@@ -276,25 +276,38 @@ public static class DiveVisuals
 
     // The one decision both pawn draw patches use. Runs for every drawn pawn, every frame, and on worker threads during the
     // parallel draw phase: the empty-list test comes first, and nothing here writes. The swim posture's timers run on the
-    // tick (TickPosture); this only reads the result. Without the bridge's swimming question it keeps ticket 18's rule:
-    // face down at the spot, normal elsewhere.
+    // tick (TickPosture); this only reads the result. Without Waves swimming the diver is drawn swimming at the dive spot only,
+    // with the game's own swimming look, past the dive shore rule or at the dive spot, and wades in the normal look otherwise
+    // (waves-optional ticket 05).
     public static Look LookOf(Pawn pawn)
     {
         if (divers.Count == 0 || !On || pawn?.jobs?.curDriver is not JobDriver_SeaTrip driver) return Look.Normal;
         if (driver.Submerged) return Look.Hidden;
+        // Shallow-water mode (no Waves swimming): the game's own swimming look, which TickPosture asks for by flagging the job
+        // swimming while the diver is at the spot (waves-optional ticket 05).
+        if (!WavesBridge.WavesSwimming) return driver.PostureFaceDown && pawn.Swimming ? Look.FaceDown : Look.Normal;
         // The posture flag is only as fresh as the last posture tick, which runs before the pather moves the pawn and not
         // at all on the trip's land toils, so the swimming question is asked again here: until Waves has the pawn swimming,
         // walking ashore, entering the water and wading draw exactly as the game and Waves draw them (ticket 33 fix-ups).
         if (WavesBridge.KnowsSwimming) return driver.PostureFaceDown && WavesBridge.IsSwimming(pawn) ? Look.FaceDown : Look.Normal;
-        return driver.AtDiveSpot && OnWater(pawn) ? Look.FaceDown : Look.Normal;
+        return Look.Normal;
     }
 
-    // Read only, so safe from the draw threads.
-    private static bool OnWater(Pawn pawn)
+    // Shallow-water mode: the diver swims, in the game's look, wherever the water is deep enough to dive at (the dive shore
+    // rule), out, at the spot and home again, and wades closer in. Without this a No More Waterwalking diver walked upright
+    // all the way out, since nothing else makes a pawn swim there.
+    private static bool SwimsInShallowMode(JobDriver_SeaTrip driver)
     {
-        Map map = pawn.MapHeld;
-        return pawn.Spawned && map != null && pawn.Position.InBounds(map) && pawn.Position.GetTerrain(map).IsWater;
+        Pawn pawn = driver.pawn;
+        if (driver.AtDiveSpot && !driver.HeadingHome) return true;
+        return pawn.Spawned && pawn.Position.GetTerrain(pawn.Map).IsWater &&
+               SpearfishingUtility.DeepEnoughToDive(pawn.Map, pawn.Position);
     }
+
+    // Whether the pawn is drawn swimming: Waves' answer with Waves swimming, else the game's own flag, which TickPosture sets on
+    // the job while the diver is at the dive spot.
+    private static bool Swims(Pawn pawn) =>
+        WavesBridge.WavesSwimming ? WavesBridge.KnowsSwimming && WavesBridge.IsSwimming(pawn) : pawn.Swimming;
 
     // Ticket 33's swim posture, in ticks at 1x: swimming out or home, face down 4 to 8 seconds then normal 2 to 4; at the
     // spot, face down 10 to 20 seconds and a look-up of 2 to 4. Face down for at least the last DiveFaceDownTicks before a
@@ -310,7 +323,15 @@ public static class DiveVisuals
     internal static void TickPosture(JobDriver_SeaTrip driver)
     {
         Diver diver = DiverFor(driver);
-        if (diver == null || !WavesBridge.KnowsSwimming)
+        // Shallow-water mode (waves-optional ticket 05): nothing sinks a wader's head for us, so the diver is flagged swimming on
+        // the job, the game's own switch for the look Waves swimmers get (no body, the head sunk), while it is at the dive spot,
+        // snorkeling or spearing. The walk in and out is not flagged and draws as wading. The flag also reaches the game's
+        // Pawn.WaterCellCost, which returns 1 while the job is flagged swimming, so a flagged diver ignores the water terrain's
+        // path cost and the sea trip's pace floor (Patch_SwimPace, DiveRules.MoveTicksFloor) sets its speed. Waves never writes
+        // the flag; it only reads it in its own WaterCellCost patch.
+        bool shallowLook = !WavesBridge.WavesSwimming;
+        driver.job.swimming = shallowLook && diver != null && SwimsInShallowMode(driver);
+        if (diver == null || (!shallowLook && !WavesBridge.KnowsSwimming))
         {
             driver.PostureFaceDown = false;
             return;
@@ -339,7 +360,7 @@ public static class DiveVisuals
         if (driver.AtDiveSpot) diver.ReachedSpot = true;
         diver.PostureRng ??= new System.Random(driver.pawn.thingIDNumber * 104729 + 31);
         // Wading or ashore: the normal look, and the next swim starts with it.
-        if (!WavesBridge.IsSwimming(driver.pawn))
+        if (!Swims(driver.pawn))
         {
             diver.FaceDown = false;
             diver.PostureEndsAt = now + diver.PostureRng.Next(LookUpMin, LookUpMax + 1);
@@ -392,6 +413,11 @@ public static class DiveVisuals
 
     public static bool Hides(Pawn pawn) => LookOf(pawn) == Look.Hidden;
 
+    // A registered diver at the surface that the game draws as a swimmer (no body, the head sunk), in either look. No More
+    // Waterwalking's draw is undone for these pawns only (NoMoreWaterwalkingCompat). Read only, so safe from the draw threads.
+    public static bool DrawsOurSwimmer(Pawn pawn) =>
+        DiverOf(pawn) is { } diver && !diver.Driver.Submerged && pawn.Swimming;
+
     internal static void Notify_FaceDownDraw() => System.Threading.Interlocked.Increment(ref faceDownDraws);
 
     // Ticket 35: a swimmer holds the spear at their right side, parallel to the heading with the tip forward, the front half
@@ -414,11 +440,11 @@ public static class DiveVisuals
 
     // Called from the game's carried-weapon draw, on the main thread. True when the spear was drawn here and the game's
     // carry pose must be skipped: a registered swimmer (which also means the visuals are on) at the surface, swimming as Waves
-    // answers it. Without the bridge's swimming question, wading, ashore and under the water the game draws as before.
+    // answers it (in shallow-water mode, at the dive spot). Wading, ashore and under the water the game draws as before.
     internal static bool TryDrawSwimSpear(Pawn pawn, ThingWithComps weapon, Vector3 drawPos)
     {
         Diver diver = DiverOf(pawn);
-        if (diver == null || diver.Driver.Submerged || !WavesBridge.KnowsSwimming || !WavesBridge.IsSwimming(pawn)) return false;
+        if (diver == null || diver.Driver.Submerged || !Swims(pawn)) return false;
         EnsureMaterials();
         Graphic graphic = weapon.Graphic;
         Material material = graphic.MatSingleFor(weapon);
@@ -504,9 +530,14 @@ public static class DiveVisuals
 
     // Readability ticket 02: size and alpha fade only to the floor for the water (DiveRules.FadeDepth); the blur keeps the
     // water's own depth (ticket 27).
-    private static float BottomSize(Diver diver) => Mathf.Lerp(ShallowBottomSize, DeepBottomSize, DiveRules.FadeDepth(diver.WaterDepth, diver.Water.Fresh()));
+    // Waves-optional ticket 05: in shallow water the shadow keeps its full size and alpha for the whole dive, so its bottom is the
+    // surface value; only deep water shrinks and fades it.
+    private static bool InShallowWater(Diver diver) =>
+        diver.Pawn.Spawned && WavesBridge.IsShallowWater(diver.Pawn.Map.terrainGrid.TerrainAt(diver.Pawn.Position));
 
-    private static float BottomAlpha(Diver diver) => Mathf.Lerp(ShallowBottomAlpha, DeepBottomAlpha, DiveRules.FadeDepth(diver.WaterDepth, diver.Water.Fresh()));
+    private static float BottomSize(Diver diver) => InShallowWater(diver) ? DiveShadowSurfaceSize : Mathf.Lerp(ShallowBottomSize, DeepBottomSize, DiveRules.FadeDepth(diver.WaterDepth, diver.Water.Fresh()));
+
+    private static float BottomAlpha(Diver diver) => InShallowWater(diver) ? DiveShadowSurfaceAlpha : Mathf.Lerp(ShallowBottomAlpha, DeepBottomAlpha, DiveRules.FadeDepth(diver.WaterDepth, diver.Water.Fresh()));
 
     private static Diver DiverOf(Pawn pawn) =>
         divers.Count == 0 || pawn?.jobs?.curDriver is not JobDriver_SeaTrip driver ? null : DiverFor(driver);

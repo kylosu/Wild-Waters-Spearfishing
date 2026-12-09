@@ -8,6 +8,8 @@
   <Spearfishing_ZoneRefused_Frozen>This water is frozen over.</Spearfishing_ZoneRefused_Frozen>
   <Spearfishing_ZoneRefused_Toxic>This water is toxic. Nobody dives in it.</Spearfishing_ZoneRefused_Toxic>
   <Spearfishing_ZoneRefused_Marsh>Marsh is too shallow and muddy to swim in.</Spearfishing_ZoneRefused_Marsh>
+  <Spearfishing_ZoneRefused_TooDeep>This water is too deep to wade without Waves.</Spearfishing_ZoneRefused_TooDeep>
+  <Spearfishing_ZoneRefused_TooDeepWavesLoaded>This water is too deep to wade. Waves swimming is off or unavailable.</Spearfishing_ZoneRefused_TooDeepWavesLoaded>
   <Spearfishing_ZoneRefused_Cave>This water is under a rock roof. Spearfishing needs open water.</Spearfishing_ZoneRefused_Cave>
   <Spearfishing_ZoneRefused_NotSwimmable>Colonists don't swim in this water.</Spearfishing_ZoneRefused_NotSwimmable>
   <Spearfishing_ZoneFishStock>Fish stock: {0} ({1} of {2} fish)</Spearfishing_ZoneFishStock>
@@ -34,6 +36,9 @@
   <Spearfishing_RestoreRefused_NotSea>Only sea floor can be restored, not land, lakes or rivers.</Spearfishing_RestoreRefused_NotSea>
   <Spearfishing_RestoreRefused_NotBare>This sea floor is already reef or kelp.</Spearfishing_RestoreRefused_NotBare>
   <Spearfishing_RestoreRefused_Recovering>This floor is already growing back after the urchins were culled.</Spearfishing_RestoreRefused_Recovering>
+  <Spearfishing_SettingShallowWaterMode>Only shallow water can be fished without Waves. RimWorld: Waves adds deep water.</Spearfishing_SettingShallowWaterMode>
+  <Spearfishing_SettingShallowWaterModeWavesLoaded>Only shallow water can be fished while Waves swimming is off or unavailable.</Spearfishing_SettingShallowWaterModeWavesLoaded>
+  <Spearfishing_SettingDeepWaterWading>Colonists wade into deep water to fish. RimWorld: Waves makes them swim instead.</Spearfishing_SettingDeepWaterWading>
   <Spearfishing_SettingDiveVisuals>Dive visuals</Spearfishing_SettingDiveVisuals>
   <Spearfishing_SettingDiveVisualsDesc>Divers disappear under the water while they dive, fish shadows circle them, and a speared fish shows a small burst. Floating swimmers are drawn face down, and dives make their own sounds. Turn this off to keep divers and snorkelers in view, draw floating pawns as Waves draws them, and play no dive sounds. Catches and sharks are the same either way.</Spearfishing_SettingDiveVisualsDesc>
   <Spearfishing_SettingFetchDiveGear>Spearfishers fetch dive gear</Spearfishing_SettingFetchDiveGear>
@@ -43,6 +48,7 @@
   <Spearfishing_SettingSoftSurfSwell>Swell</Spearfishing_SettingSoftSurfSwell>
   <Spearfishing_SettingSoftSurfSwellDesc>Adds gentle swell rolling across the open sea, which becomes Waves' rollers as it reaches the shore.</Spearfishing_SettingSoftSurfSwellDesc>
   <Spearfishing_SettingSoftSurfUnavailable>Unavailable: this version of Waves lacks something soft surf needs, so Waves' own surf is shown.</Spearfishing_SettingSoftSurfUnavailable>
+  <Spearfishing_SettingSoftSurfNoWaves>Unavailable: soft surf needs RimWorld: Waves.</Spearfishing_SettingSoftSurfNoWaves>
   <Spearfishing_SettingSoftSurfUntested>Untested with Waves {0}, so Waves' own surf is shown. Tick to try it anyway.</Spearfishing_SettingSoftSurfUntested>
   <Spearfishing_SoftSurfTripped>Soft surf ran into a problem and has been turned off for this session, so Waves' own surf is back. The setting stays on and soft surf will try again the next time you start the game.</Spearfishing_SoftSurfTripped>
   <Spearfishing_SettingSoftSurfUntestedDesc>Soft surf hasn't been tested with Waves {0}, so it stays off until you tick it here. Ticking it turns it on for Waves {0} only: after the next Waves update it switches off again until you tick it again.</Spearfishing_SettingSoftSurfUntestedDesc>

@@ -141,7 +141,8 @@ public class SectionLayer_Swell : SectionLayer
 
     public override void DrawLayer()
     {
-        if (!SoftSurf.SwellApplied || face == null) return;
+        // Most sections hold no swell: they return before the guard.
+        if (!SoftSurf.SwellApplied || face == null || subMeshes.Count == 0) return;
         SoftSurfStep.Draw(this, section, static layer => layer.Draw(), "its swell layer threw while drawing"); // not translated
     }
 

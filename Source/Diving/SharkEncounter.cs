@@ -31,9 +31,11 @@ public static class SharkEncounter
     public static float Chance => ForcedChance ??
         Mathf.Clamp(SpearfishingMod.Settings?.sharkChance ?? DiveRules.DefaultSharkChance, 0f, DiveRules.MaxSharkChance);
 
-    // Deep ocean only: never shallow ocean, lakes or rivers.
+    // Deep ocean a colonist can reach: never shallow ocean, lakes or rivers. Where deep ocean is impassable and Waves isn't
+    // swimming, no one reaches it, so there is no shark; a mod that makes it walkable brings sharks too (ADR 0029).
     public static bool IsSharkWater(Map map, IntVec3 cell) =>
-        map != null && cell.InBounds(map) && map.terrainGrid.TerrainAt(cell) == TerrainDefOf.WaterOceanDeep;
+        map != null && cell.InBounds(map) && map.terrainGrid.TerrainAt(cell) == TerrainDefOf.WaterOceanDeep &&
+        WavesBridge.IsSwimmableFishingWater(map, cell);
 
     private static int Seed(Job job) => Gen.HashCombineInt(job.loadID, SeedSalt);
 

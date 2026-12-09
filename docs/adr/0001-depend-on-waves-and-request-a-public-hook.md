@@ -1,6 +1,8 @@
 ---
-status: accepted; the hook request and internal patches are superseded by ADR 0011
+status: accepted; the hook request and internal patches are superseded by ADR 0011, and "requires Waves" by ADR 0028
 ---
+
+Superseded in part by ADR 0028: Waves is now optional. Without Waves swimming the mod runs in shallow-water mode.
 
 # Depend on Waves and ask for a public swimming hook
 

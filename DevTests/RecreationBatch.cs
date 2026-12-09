@@ -214,7 +214,7 @@ public class RecreationBatch : Batch
         var first = Snorkeler(ctx, new IntVec3(inside.minX + 1, 0, inside.minZ + 1));
         snorkelers.Add(first);
         if (!Kit.Require(ctx, "spearfishing.snorkeling-trip",
-                (WavesBridge.SwimmingOn, "Waves swimming is on"),
+                (WavesBridge.WavesSwimming, "Waves swimming is on"),
                 (!SpearfishingUtility.AnyZone(map), "there is no spearfishing zone"),
                 (SpearfishingUtility.Spear(first) == null, "the snorkeler has no spear"),
                 (first.CanReach(sea.Last(), PathEndMode.OnCell, Danger.Some), "the snorkeler can swim to the far side of the sea"),
@@ -395,9 +395,9 @@ public class RecreationBatch : Batch
                         }));
                         ctx.Begin(id).Subject(tired)
                             .Expect("bridgeReportsSwimming", false).Expect("giverOffersJob", false).Expect("ticksSnorkeling", 0)
-                            .Observe("bridgeReportsSwimming", WavesBridge.SwimmingOn).Observe("giverOffersJob", offered).Observe("ticksSnorkeling", tripTicks)
+                            .Observe("bridgeReportsSwimming", WavesBridge.WavesSwimming).Observe("giverOffersJob", offered).Observe("ticksSnorkeling", tripTicks)
                             .Observe("assignment", tired.timetable.CurrentAssignment.defName)
-                            .Check(!WavesBridge.SwimmingOn && !offered && tripTicks == 0, "a colonist was offered or went snorkeling with Waves' swimming off");
+                            .Check(!WavesBridge.WavesSwimming && !offered && tripTicks == 0, "a colonist was offered or went snorkeling with Waves' swimming off");
                     }
                     finally
                     {

@@ -148,6 +148,11 @@ CAPTION_SIZE, CAPTION_Y, CAPTION_BORDER, CAPTION_FADE = 44, 46, 5, 0.25
 # its own shot (PromoBatch's surf-clip) and its own cut, with no sound. The shot films each take twice, Waves' surf ("off")
 # then soft surf ("on"), with the same camera move; each pass is titled and the two are joined by a short crossfade.
 SURF_CLIP = "surf-clip"
+# The Workshop preview GIF's background, filmed on its own into footage/preview/ (whole frame) and cut by
+# tools/render_preview_gif.py, never by the edit.
+PREVIEW = "preview"
+# Shot name -> suffix of its footage folder, set by main for a preview take under a mod set other than promo.
+FOOTAGE_SUFFIX = {}
 SURF_CLIP_OUT = ROOT / "work" / "soft-surf-clip" / "soft-surf-before-after.mp4"
 SURF_CLIP_TAKES = ["golden", "earlier"]
 SURF_CLIP_PASSES = [("off", "RimWorld: Waves Stock"), ("on", "Wild Waters: Spearfishing")]
@@ -236,7 +241,8 @@ def cut(run_dir):
         if end - start < 1.0:
             print(f"Shot {shot['name']} lies outside the recording ({start:.1f}-{end:.1f} s of {length:.1f} s); skipped.")
             continue
-        out = FOOTAGE / shot["name"]
+        # A preview take under another mod set gets its own folder, so the Waves, Realistic Water and vanilla takes sit side by side.
+        out = FOOTAGE / (shot["name"] + FOOTAGE_SUFFIX.get(shot["name"], ""))
         if out.exists():
             shutil.rmtree(out)
         out.mkdir(parents=True)
@@ -593,7 +599,7 @@ def surf_clip(take, out=SURF_CLIP_OUT):
 
 def main(argv):
     parser = argparse.ArgumentParser(prog="spear_test.py promo", description=__doc__.split("\n\n")[0])
-    parser.add_argument("--shot", choices=SHOTS + ["shoals", SURF_CLIP],
+    parser.add_argument("--shot", choices=SHOTS + ["shoals", SURF_CLIP, PREVIEW],
                         help="refilm only this shot (or 'shoals': every shot with a shoal, in one launch), then edit with "
                              "the others' saved footage")
     parser.add_argument("--edit-only", action="store_true", help="edit from saved footage without filming")
@@ -611,6 +617,12 @@ def main(argv):
     if music not in (None, "default") and not Path(music).is_file():
         parser.error(f"music file not found: {music}")
     PROMO.mkdir(parents=True, exist_ok=True)
+    if args.shot == PREVIEW:
+        if args.mods != "promo":
+            FOOTAGE_SUFFIX[PREVIEW] = "-" + args.mods
+        film(args.shot, args.seed, args.timeout, args.mods)
+        print("Wrote", FOOTAGE / (PREVIEW + FOOTAGE_SUFFIX.get(PREVIEW, "")) / "clip.mp4")
+        return 0
     if args.shot == SURF_CLIP:
         # Its own cut only: the long and short cuts need every shot's footage.
         if not args.edit_only:

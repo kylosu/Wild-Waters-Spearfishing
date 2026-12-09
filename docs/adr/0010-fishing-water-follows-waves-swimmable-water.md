@@ -1,5 +1,7 @@
 # Fishing water follows Waves' swimmable water, so deep lakes and rivers count
 
+Superseded in part by ADR 0028: the terrain list below now also holds shallow lake and shallow river (ticket waves-optional 01), and the Waves swim test applies only while Waves swimming is available. In shallow-water mode the test is "fishing water, not under a natural roof, passable". The shallow-freshwater exclusion below still holds for the zone tool while Waves swimming is on, because Waves' swim test refuses it.
+
 Spearfishing zones, dive trips, snorkeling and the fins' swim speed work on any cell that is fishing water and that Waves' swim-cell test lets colonists swim in. Fishing water is ocean (shallow and deep), deep lake (`WaterDeep`) and deep river (`WaterMovingChestDeep`), compared as terrain defs, not by name. The Waves bridge answers one question for every caller, `IsSwimmableFishingWater`, and gives the zone tool a reason when it says no.
 
 We chose this so that our water matches what players already see in Waves: if a colonist can swim there, they can fish there. A list of our own would drift from Waves and refuse water that Waves treats as swimmable, or accept water Waves won't let anyone enter. The terrain list is still needed on top of the swim test, because the fish stock, reef and catch need to know what kind of water a cell is.

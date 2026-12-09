@@ -13,7 +13,8 @@ namespace Spearfishing.DevTests;
 // Expected behaviour: tickets 01 and 24 and spec "Spearfishing zone": the zone tool accepts only fishing water Waves treats as
 // swimmable (sea, deep lake and deep river), refuses land and shallow freshwater with a reason, and the zone survives save and
 // load. Mechanical setup: the harness has no coastal quickstart, so the developer paints strips of terrain in a cleared area:
-// land, WaterShallow (a pond Waves won't let colonists swim in), WaterDeep, WaterMovingChestDeep and WaterOceanDeep. Painting
+// land, WaterShallow and WaterMovingShallow (a pond and a shallow river: fishing water, waves-optional ticket 01, but wading water
+// Waves won't let colonists swim in), WaterDeep, WaterMovingChestDeep and WaterOceanDeep. Painting
 // goes through the designator's DesignateMultiCell, the call the drag tool makes, with every cell of the area including the
 // ones the drag tool would have filtered out. After the reload, ticket 02 of fish balance: landfill across the fished water
 // splits its body, both halves keep the stock fraction, the zone shows the bigger half and a catch lowers only the half the
@@ -50,10 +51,12 @@ public class ZoneBatch : Batch
         var map = ctx.Map;
         ctx.Setup($"Waves active {ModsConfig.IsActive("patrickschwarzer.waves")}; Odyssey active {ModsConfig.OdysseyActive}");
         var area = Kit.Area(ctx, Width, Height);
-        // Columns 0-1 stay as the area's land, then two columns each of shallow pond, deep lake and chest-deep river, and the sea.
+        // Columns 0-1 stay as the area's land, then a column each of shallow pond and shallow river, two columns each of deep lake
+        // and chest-deep river, and the sea.
         var strips = new (int from, int to, TerrainDef terrain)[]
         {
-            (2, 3, TerrainDefOf.WaterShallow),
+            (2, 2, TerrainDefOf.WaterShallow),
+            (3, 3, TerrainDefOf.WaterMovingShallow),
             (4, 5, TerrainDefOf.WaterDeep),
             (6, 7, TerrainDefOf.WaterMovingChestDeep),
             (8, 11, TerrainDefOf.WaterOceanDeep),
@@ -65,14 +68,16 @@ public class ZoneBatch : Batch
         var shallow = area.Cells.Where(c => c.x - area.minX is >= 2 and <= 3).ToList();
         var water = area.Cells.Where(c => c.x - area.minX >= 4).ToList();
         ctx.Setup($"Developer painted terrain in {area}: land {land.Count} cells ({map.terrainGrid.TerrainAt(land[0]).defName}), " +
-                  $"WaterShallow {shallow.Count} cells, WaterDeep/WaterMovingChestDeep/WaterOceanDeep {water.Count} cells");
+                  $"WaterShallow and WaterMovingShallow {shallow.Count} cells, WaterDeep/WaterMovingChestDeep/WaterOceanDeep {water.Count} cells");
 
         var designator = new Designator_ZoneAdd_Spearfishing();
         Find.Selector.ClearSelection();
         designator.DesignateMultiCell(land.Concat(shallow));
         int zonesAfterLand = Zones(map).Count;
         int zonedLandOrShallow = land.Concat(shallow).Count(c => map.zoneManager.ZoneAt(c) != null);
-        var shallowReport = designator.CanDesignateCell(shallow[0]);
+        var shallowReport = designator.CanDesignateCell(shallow.First(c => c.x - area.minX == 2));
+        var shallowRiverReport = designator.CanDesignateCell(shallow.First(c => c.x - area.minX == 3));
+        bool shallowIsFishingWater = shallow.All(c => WavesBridge.IsFishingWater(c.GetTerrain(map)));
         var landReport = designator.CanDesignateCell(land[0]);
 
         Find.Selector.ClearSelection();
@@ -95,10 +100,15 @@ public class ZoneBatch : Batch
         string shallowReason = "Spearfishing_ZoneRefused_Shallow".Translate(), landReason = "Spearfishing_ZoneRefused_Land".Translate();
         ctx.Begin("spearfishing.zone-refuses-shallow-pond")
             .Expect("shallowAccepted", false).Expect("shallowReason", shallowReason).Expect("landReason", landReason)
+            .Expect("shallowRiverAccepted", false).Expect("shallowRiverReason", shallowReason).Expect("shallowIsFishingWater", true)
             .Observe("shallowAccepted", shallowReport.Accepted).Observe("shallowReason", shallowReport.Reason ?? "none")
             .Observe("landReason", landReport.Reason ?? "none")
-            .Check(!shallowReport.Accepted && shallowReport.Reason == shallowReason && landReport.Reason == landReason,
-                "the zone tool did not refuse a WaterShallow pond with the shallow-water reason, or land with the land reason");
+            .Observe("shallowRiverAccepted", shallowRiverReport.Accepted).Observe("shallowRiverReason", shallowRiverReport.Reason ?? "none")
+            .Observe("shallowIsFishingWater", shallowIsFishingWater)
+            .Check(!shallowReport.Accepted && shallowReport.Reason == shallowReason && landReport.Reason == landReason &&
+                   !shallowRiverReport.Accepted && shallowRiverReport.Reason == shallowReason && shallowIsFishingWater,
+                "the zone tool did not refuse a WaterShallow pond and a WaterMovingShallow river with the shallow-water reason, or land with " +
+                "the land reason, or shallow freshwater is not fishing water");
 
         ManagementInspectCase(ctx, zones.Count == 1 ? zones[0] : null);
         FishDownLimitCase(ctx, zones.Count == 1 ? zones[0] : null);

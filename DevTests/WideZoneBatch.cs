@@ -223,13 +223,16 @@ public class WideZoneBatch : Batch
         ctx.Setup($"With {diver.LabelShort} under the water at {diver.Position}, developer called SwimUnderwater four times from Rand seed {seed}: " +
                   $"with the trip's water test and with none passing, each with no shoal and with a shoal reported at {shoal.ToIntVec3()}");
         var scope = ctx.Begin(id).Subject(diver)
-            .Expect("drawsWithShoal", "same as without").Expect("drawsNoWaypoint", 6);
+            .Expect("drawsWithShoal", "same as without").Expect("drawsNoWaypoint", NoWaypointDraws);
         foreach (var r in results)
             scope.Observe($"{r.Key}.draws", r.Value.draws).Observe($"{r.Key}.destination", r.Value.dest).Observe($"{r.Key}.urgency", r.Value.urgency);
         scope.Check(results["water"].draws == results["water+shoal"].draws && results["none"].draws == results["none+shoal"].draws &&
-                    results["none"].draws == 6 && results["water"].dest != "none",
-            "a shoal in sight changed the number of random draws, or the swim drew other than six waypoints");
+                    results["none"].draws == NoWaypointDraws && results["water"].dest != "none",
+            "a shoal in sight changed the number of random draws, or the swim drew other than six far and six near waypoints");
     }
+
+    // With no water passing, six far draws and then six near ones (water-feel ticket 01's drift for a cramped dive).
+    private const int NoWaypointDraws = 12;
 
     // A diver too tired for any of the zone gets no trip, and the work giver gives the reason.
     private static void OutOfReach(BatchContext ctx, Pawn diver, Zone_Spearfishing zone)
