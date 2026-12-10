@@ -2,7 +2,9 @@
 <Defs>
 
   <!-- Its own work type, present with or without Odyssey (ADR 0003), so priorities in a save don't change with the DLC.
-       Violent, like hunting: a diver must wield a spear. -->
+       Violent, like hunting: a diver must wield a spear.
+       Just above Odyssey's Fishing (350): this orders work in checkbox mode and breaks ties between equal priorities, and
+       940 (beside Hunting) put trips ahead of construction, growing and hauling for every pawn with the column on. -->
   <WorkTypeDef>
     <defName>Spearfishing</defName>
     <labelShort>spearfish</labelShort>
@@ -10,7 +12,7 @@
     <gerundLabel>spearfishing</gerundLabel>
     <description>Swim out to spearfishing zones with a spear, dive for fish and bring the catch ashore. With fish stock management on, also build reef starters and frames and cull urchins.</description>
     <verb>Spearfish</verb>
-    <naturalPriority>940</naturalPriority>
+    <naturalPriority>360</naturalPriority>
     <disabledForSlaves>true</disabledForSlaves>
     <relevantSkills>
       <li>Melee</li>

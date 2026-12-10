@@ -4,6 +4,14 @@
 
 ## 2026-12-10
 
+Version 0.5.1.
+
+### Fixed
+
+- Spearfishing no longer jumps ahead of construction, growing, mining, crafting and hauling for colonists with it enabled. Its Work tab column now sits beside Fishing, and it ranks just above Fishing in checkbox mode and between jobs set to the same priority number. Priorities already set are unchanged.
+
+## 2026-12-10
+
 Version 0.5.0.
 
 ### Added

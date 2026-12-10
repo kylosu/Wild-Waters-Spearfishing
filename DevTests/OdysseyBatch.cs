@@ -546,7 +546,7 @@ public class OdysseyBatch : Batch
         var foreign = givers.Where(g => !g.StartsWith("Spearfishing_")).ToList();
         var odysseyGivers = work.workGiversByPriority.Where(g => g.modContentPack?.PackageId == "ludeon.rimworld.odyssey").Select(g => g.defName).ToList();
         ctx.Begin("spearfishing.work-type-same-with-odyssey")
-            .Expect("skills", "Melee, Shooting").Expect("hasSpearfishGiver", true).Expect("giversNotOurs", "none").Expect("odysseyGivers", "none").Expect("naturalPriority", 940)
+            .Expect("skills", "Melee, Shooting").Expect("hasSpearfishGiver", true).Expect("giversNotOurs", "none").Expect("odysseyGivers", "none").Expect("naturalPriority", 360)
             .Expect("separateFromOdysseyFishing", true)
             .Observe("odysseyActive", ModsConfig.OdysseyActive).Observe("skills", string.Join(", ", skills))
             .Observe("givers", string.Join(", ", givers)).Observe("hasSpearfishGiver", hasSpearfish)
@@ -555,7 +555,7 @@ public class OdysseyBatch : Batch
             .Observe("odysseyFishingWorkType", odysseyFishing?.defName ?? "none")
             .Observe("separateFromOdysseyFishing", odysseyFishing != work)
             .Check(skills.SequenceEqual(new[] { "Melee", "Shooting" }) && hasSpearfish && foreign.Count == 0 && odysseyGivers.Count == 0 &&
-                   work.naturalPriority == 940 && odysseyFishing != work,
+                   work.naturalPriority == 360 && odysseyFishing != work,
                 "the Spearfishing work type differs with Odyssey active");
     }
 }

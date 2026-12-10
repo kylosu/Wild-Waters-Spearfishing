@@ -2,7 +2,7 @@
 
 Your colonists swim out with spears, bring fish home from the sea, lakes and rivers, and snorkel near shore to relax.
 
-[b]Mod version:[/b] 0.5.0
+[b]Mod version:[/b] 0.5.1
 [b]Game versions:[/b] RimWorld 1.6 and 1.7
 [b]Languages:[/b] English, Русский (Russian), 简体中文 (Simplified Chinese)
 
