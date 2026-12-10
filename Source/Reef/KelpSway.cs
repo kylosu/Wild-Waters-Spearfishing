@@ -14,9 +14,12 @@ namespace Spearfishing;
 // - It travels: each vertex is a little later in the swell the further it lies along the current, so a swell rolls through
 //   the forest instead of the whole floor sliding at once.
 // - Deep kelp moves less than shallow.
+// - Seagrass reuses the frames at SeagrassAmplitude of kelp's surge and drift.
 // Real time, as Waves' sea life and the dive shadows move, frozen while the game is paused.
 internal static class KelpSway
 {
+    // Seagrass sways at half kelp's surge and drift (about 6 px and 2 px of the 512 px texture).
+    internal const float SeagrassAmplitude = 0.5f;
     private const int Frames = 40;
     private const float Period = 5f;
     // One texture repeat is 512 px over 8 cells; the surge reaches about 12 px (a fifth of a cell) either way, the drift 4 px.
@@ -49,7 +52,8 @@ internal static class KelpSway
     // beyond: the reef beyond the map edge, whose terrain gives the depth of cells past it (null: those cells are skipped).
     // kept: the frames of the layer's last build, taken off the layer by TakeFrames, with the key they were built for. If this
     // build would be the same they are returned as they are (key unchanged); otherwise they are destroyed.
-    internal static Mesh[] BuildFrames(LayerSubMesh subMesh, Map map, Mesh[] kept, ref ulong key, EdgeReefLayout beyond = null)
+    // amplitude: the share of kelp's surge and drift (seagrass is short and bends at the base, so it moves about half as far).
+    internal static Mesh[] BuildFrames(LayerSubMesh subMesh, Map map, Mesh[] kept, ref ulong key, EdgeReefLayout beyond = null, float amplitude = 1f)
     {
         var verts = subMesh.verts;
         var depthScale = new float[verts.Count];
@@ -61,6 +65,7 @@ internal static class KelpSway
         fingerprint.Add(subMesh.colors);
         fingerprint.Add(subMesh.tris);
         fingerprint.Add(depthScale);
+        fingerprint.Add(amplitude);
         if (kept != null && fingerprint.Value == key) return kept;
         DestroyFrames(kept);
         key = fingerprint.Value;
@@ -76,7 +81,7 @@ internal static class KelpSway
                 float along = Vector2.Dot(p, Along) / Wavelength, across = Vector2.Dot(p, Across) / CrossWavelength;
                 float surge = Surge(phase - 2f * Mathf.PI * along);
                 float drift = Mathf.Sin(phase - 2f * Mathf.PI * (along * 0.5f + across) + 2f);
-                Vector2 px = (Along * (surge * SurgePx) + Across * (drift * DriftPx)) * depthScale[i];
+                Vector2 px = (Along * (surge * SurgePx) + Across * (drift * DriftPx)) * depthScale[i] * amplitude;
                 uvs[i] = subMesh.uvs[i] + new Vector3(px.x / TexturePx, px.y / TexturePx, 0f);
             }
             var mesh = new Mesh { name = "KelpSway" }; // not translated

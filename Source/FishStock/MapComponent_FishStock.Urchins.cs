@@ -16,7 +16,7 @@ public partial class MapComponent_FishStock
     private readonly UrchinBarren urchins = new();
 
     // The floor that grows on a cell now: its mark, or Bare while urchins have grazed it (barren or recovering).
-    public FloorMark LiveMarkAt(int index) => urchins.IsGrazed(index) ? FloorMark.Bare : MarkAt(index);
+    public FloorMark LiveMarkAt(int index) => Floor.LiveMarkAt(index);
 
     public FloorMark LiveMarkAt(IntVec3 cell) => LiveMarkAt(map.cellIndices.CellToIndex(cell));
 
@@ -44,8 +44,8 @@ public partial class MapComponent_FishStock
     // Hours until a culled cell's reef or kelp returns; -1 if it is not recovering.
     public int HoursToRecover(IntVec3 cell) => urchins.HoursToRecover(map.cellIndices.CellToIndex(cell));
 
-    // An urchin outbreak strikes: a connected patch of about 10 to 20 reef or kelp cells around `start` turns barren. Returns
-    // the number of cells grazed; 0 when `start` holds no reef or kelp that shows.
+    // An urchin outbreak strikes: a connected patch of about 10 to 20 reef, kelp or seagrass cells around `start` turns barren. Returns
+    // the number of cells grazed; 0 when `start` holds none that shows.
     public int StartBarren(IntVec3 start)
     {
         if (!start.InBounds(map)) return 0;
@@ -56,8 +56,8 @@ public partial class MapComponent_FishStock
         return patch.Count;
     }
 
-    // Makes one reef or kelp cell barren (the outbreak's patch, its spread, developer tools). Returns whether it changed.
-    public bool Graze(IntVec3 cell) => cell.InBounds(map) && IsReefOrKelp(cell) && Graze(map.cellIndices.CellToIndex(cell));
+    // Makes one reef, kelp or seagrass cell barren (the outbreak's patch, its spread, developer tools). Returns whether it changed.
+    public bool Graze(IntVec3 cell) => cell.InBounds(map) && IsHabitat(cell) && Graze(map.cellIndices.CellToIndex(cell));
 
     // A diver culls the urchins on a barren cell: it starts recovering, and culling the last barren cell that shows ends the
     // outbreak with a letter. A barren cell under landfill or a bridge can't be culled (nor spread), so it would otherwise hold
@@ -74,8 +74,8 @@ public partial class MapComponent_FishStock
         return true;
     }
 
-    // Reef or kelp that colonists can reach: an outbreak's patch and its spread stay where a diver can cull, or it would never end.
-    private bool CanGraze(int index) => IsReefOrKelp(index) && WavesBridge.ColonistsCanEnter(map, map.cellIndices.IndexToCell(index));
+    // Grown floor that colonists can reach: an outbreak's patch and its spread stay where a diver can cull, or it would never end.
+    private bool CanGraze(int index) => IsHabitat(index) && WavesBridge.ColonistsCanEnter(map, map.cellIndices.IndexToCell(index));
 
     // A cell whose mark shows: ocean terrain, not under landfill, a bridge or a floor.
     private bool Shows(int index) => MarkAt(index) != FloorMark.Bare;
@@ -105,14 +105,14 @@ public partial class MapComponent_FishStock
     // A cell turned barren: it leaves its water's reef count, and its look changes.
     private void GrazeChanged(int index)
     {
-        stock?.Notify_FloorChanged(index, MarkAt(index) != FloorMark.Bare, IsReefOrKelp(index));
+        stock?.Notify_FloorChanged(index, FloorRules.ReefWeight(MarkAt(index)), ReefWeightAt(index));
         RedrawCell(index);
     }
 
     // A grazed cell let go: its reef or kelp, if it still shows, counts again and draws again.
     private void Regrown(int index)
     {
-        stock?.Notify_FloorChanged(index, false, IsReefOrKelp(index));
+        stock?.Notify_FloorChanged(index, 0f, ReefWeightAt(index));
         RedrawCell(index);
     }
 

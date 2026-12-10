@@ -12,12 +12,13 @@ namespace Spearfishing;
 public static class FrameKind
 {
     // Reuses the floor's own art as the gizmo icons: the reef overlay and the two kelp overlays.
-    private static Texture2D reefIcon, brownIcon, oliveIcon;
+    private static Texture2D reefIcon, brownIcon, oliveIcon, seagrassIcon;
 
     public static string Label(FloorMark kind) => kind switch
     {
         FloorMark.KelpBrown => "Spearfishing_FrameKindKelpBrown".Translate(),
         FloorMark.KelpOlive => "Spearfishing_FrameKindKelpOlive".Translate(),
+        FloorMark.Seagrass => "Spearfishing_FrameKindSeagrass".Translate(),
         _ => "Spearfishing_FrameKindReef".Translate(),
     };
 
@@ -25,18 +26,19 @@ public static class FrameKind
     {
         FloorMark.KelpBrown => brownIcon ??= ContentFinder<Texture2D>.Get("Spearfishing/Terrain/KelpOverlayBrown"),
         FloorMark.KelpOlive => oliveIcon ??= ContentFinder<Texture2D>.Get("Spearfishing/Terrain/KelpOverlayOlive"),
+        FloorMark.Seagrass => seagrassIcon ??= ContentFinder<Texture2D>.Get("Spearfishing/Terrain/SeagrassOverlay"),
         _ => reefIcon ??= ContentFinder<Texture2D>.Get("Spearfishing/Terrain/ReefOverlay"),
     };
 
-    // The one button a starter's blueprint or frame offers: switch to the other kind. A reef frame offers kelp only
-    // where this map grows it; a kelp frame always offers reef back. Every selected frame switches together, so the action sets
+    // The one button a starter's blueprint or frame offers: switch to the other kind. A reef frame offers this map's weed
+    // floor (kelp or seagrass) where it grows one; a weed frame always offers reef back. Every selected frame switches together, so the action sets
     // the whole selection whether or not vanilla's grouped gizmos also run each member's own.
     public static IEnumerable<Gizmo> Gizmos(Thing thing)
     {
         Map map = thing.MapHeld;
         if (map == null || !thing.Spawned) yield break;
         FloorMark current = MapComponent_FishStock.Of(map).PlannedKind(thing.Position);
-        FloorMark target = current == FloorMark.Reef ? ArtificialReef.KelpMark(map) : FloorMark.Reef;
+        FloorMark target = current == FloorMark.Reef ? ArtificialReef.WeedMark(map) : FloorMark.Reef;
         if (target == FloorMark.Bare) yield break;
         yield return new Command_Action
         {

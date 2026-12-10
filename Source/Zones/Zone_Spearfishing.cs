@@ -242,7 +242,8 @@ public class Zone_Spearfishing : Zone
     public float FishRegrowthPerDay => MapComponent_FishStock.For(Map).RegrowthPerDay(Stock.Body, FishStockManagement.Rule);
 
     // With fish stock management on, the inspect panel's tooltip (drawn by InspectTooltipPatch) explaining why the regrowth
-    // line moves with the stock, then the base rate before the reef boost and the reef and kelp share behind it (ADR 0016),
+    // line moves with the stock, then the base rate before the reef boost and the weighted reef, kelp and seagrass share behind
+    // it (ADR 0016, ADR 0030: seagrass counts half),
     // then any invasive predators' cut (ADR 0017).
     // Null when management is off or the zone has no fishing water, and then no regrowth line shows.
     public string RegrowthTooltip

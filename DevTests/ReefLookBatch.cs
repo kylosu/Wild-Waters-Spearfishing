@@ -72,7 +72,7 @@ public sealed class ReefLookBatch : Batch
 
             var taken = new List<string>();
             foreach (var w in Round("deployed", taken)) yield return w; // not translated
-            const int Expected = 4;
+            const int Expected = 6;
             bool haveMaterials = materials != null && materials.All(m => m != null);
             ctx.Begin("spearfishing.reef-look-deployed").Expect("stills", Expected).Observe("stills", taken.Count).Observe("folder", dir)
                 .Observe("reefs", placed.Count).Observe("materials", haveMaterials)
@@ -130,6 +130,8 @@ public sealed class ReefLookBatch : Batch
         {
             foreach (var c in new CellRect(x0, RowZ - 2, 3, 5)) floor.SetMark(c, FloorMark.Reef);
             foreach (var c in new CellRect(x0 + 10, RowZ - 2, 3, 5)) floor.SetMark(c, FloorMark.KelpBrown);
+            // A warm coast's seagrass meadow (seagrass ticket 02), meeting the reef block along its west edge.
+            foreach (var c in new CellRect(x0 - 5, RowZ - 3, 5, 7)) floor.SetMark(c, FloorMark.Seagrass);
             for (int stage = 0; stage < 3; stage++)
             {
                 var reef = GenSpawn.Spawn(ThingMaker.MakeThing(ArtificialReef.Def), new IntVec3(x0 + 4 + 2 * stage, 0, RowZ), map, Rot4.North);
@@ -140,7 +142,7 @@ public sealed class ReefLookBatch : Batch
         }
         ctx.Setup($"Developer removed {things.Count} things and every roof from {region}, painted columns {BeachX}-{SeaX - 1} Sand, {SeaX}-{DeepX - 1} " +
                   $"WaterOceanShallow and {DeepX}-{map.Size.x - 1} WaterOceanDeep, cleared fog and the reef grid, and in each depth (x {string.Join(", ", RowX)}) " +
-                  $"marked a 3x5 reef block, three artificial reefs at stages 0, 1 and 2 on bare floor (row z {RowZ}) and a 3x5 brown kelp block"); // not translated
+                  $"marked a 3x5 reef block, three artificial reefs at stages 0, 1 and 2 on bare floor (row z {RowZ}) and a 3x5 brown kelp block and a 5x7 seagrass meadow touching the reef's west edge"); // not translated
     }
 
     private static void Noon(BatchContext ctx)
@@ -177,6 +179,9 @@ public sealed class ReefLookBatch : Batch
             var centre = new Vector3(x0 + 6.5f, 0f, RowZ + 0.5f);
             foreach (var w in Shoot($"{key}-{depth}-normal", centre, normal, taken)) yield return w;
             foreach (var w in Shoot($"{key}-{depth}-close", centre, close, taken)) yield return w;
+            // The seagrass meadow where it meets the reef, close enough to see its blades sway.
+            var meadow = new Vector3(x0 - 1f, 0f, RowZ + 0.5f);
+            foreach (var w in Shoot($"{key}-{depth}-seagrass", meadow, close, taken)) yield return w;
         }
     }
 

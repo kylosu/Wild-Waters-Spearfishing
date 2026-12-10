@@ -20,7 +20,7 @@
     <earliestDay>15</earliestDay>
     <minRefireDays>30</minRefireDays>
     <letterLabel>Urchins</letterLabel>
-    <letterText>Urchins are spreading through the reef and kelp of the {WATER}, grazing it down to bare rock. A bare patch no longer speeds the fish's regrowth, and it spreads until divers cull the urchins. Colonists on Spearfishing work will cull them on their own.</letterText>
+    <letterText>Urchins are spreading through the reef, kelp and seagrass of the {WATER}, grazing it down to bare rock. A bare patch no longer speeds the fish's regrowth, and it spreads until divers cull the urchins. Colonists on Spearfishing work will cull them on their own.</letterText>
     <letterDef>NegativeEvent</letterDef>
   </IncidentDef>
 

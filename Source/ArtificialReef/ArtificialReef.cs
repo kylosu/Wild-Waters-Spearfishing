@@ -8,6 +8,7 @@ namespace Spearfishing;
 public static class ArtificialReefDefOf
 {
     public static ThingDef Spearfishing_ArtificialReef;
+    public static ThingDef Spearfishing_ArtificialSeagrass;
     public static ThingDef Spearfishing_ReefStarter;
 
     static ArtificialReefDefOf() => DefOfHelper.EnsureInitializedInCtor(typeof(ArtificialReefDefOf));
@@ -27,9 +28,15 @@ public static class ArtificialReef
 {
     public static ThingDef Def => ArtificialReefDefOf.Spearfishing_ArtificialReef;
 
+    // The seagrass frame: a def of its own because the steel cost lives on the def (seagrass ticket 04).
+    public static ThingDef SeagrassDef => ArtificialReefDefOf.Spearfishing_ArtificialSeagrass;
+
+    // The frame def the nursery places beside grown floor of this kind: seagrass has its own, reef and kelp share one.
+    public static ThingDef FrameDefFor(FloorMark kind) => kind == FloorMark.Seagrass ? SeagrassDef : Def;
+
     public static ThingDef StarterDef => ArtificialReefDefOf.Spearfishing_ReefStarter;
 
-    // Where one may go: bare sea floor (ocean terrain whose reef grid shows neither reef nor kelp). Lakes and rivers never hold
+    // Where one may go: bare sea floor (ocean terrain whose reef grid shows no reef, kelp or seagrass). Lakes and rivers never hold
     // reef (ADR 0008). Fish stock management is checked apart, through the ManagementOnly mark on the def.
     public static AcceptanceReport CanPlaceAt(Map map, IntVec3 cell)
     {
@@ -48,7 +55,7 @@ public static class ArtificialReef
 
     private static bool IsReefWork(Thing thing) => thing != null && (IsReefDef(thing.def) || IsReefDef(thing.def.entityDefToBuild as ThingDef));
 
-    private static bool IsReefDef(ThingDef def) => def != null && (def == Def || def == StarterDef);
+    private static bool IsReefDef(ThingDef def) => def != null && (def == Def || def == SeagrassDef || def == StarterDef);
 
     // The building of either def, or a blueprint or frame of it.
     public static bool IsReefThing(Thing thing) => IsReefWork(thing);
@@ -57,7 +64,7 @@ public static class ArtificialReef
     public static bool IsStarterThing(Thing thing) => thing != null && (thing.def == StarterDef || thing.def.entityDefToBuild == StarterDef);
 
     // A blueprint of the building, as opposed to its frame or the building itself.
-    public static bool IsReefBlueprint(Thing thing) => thing is Blueprint && thing.def.entityDefToBuild == Def;
+    public static bool IsReefBlueprint(Thing thing) => thing is Blueprint && (thing.def.entityDefToBuild == Def || thing.def.entityDefToBuild == SeagrassDef);
 
     public static bool HasReefThing(Map map, IntVec3 cell)
     {
@@ -67,8 +74,15 @@ public static class ArtificialReef
         return false;
     }
 
-    // The kelp this map's climate grows, the one a kelp frame turns into: brown, olive, or Bare where none grows (ADR 0023).
-    public static FloorMark KelpMark(Map map) => GenStep_Reef.Settings.KelpFor(Find.WorldGrid[map.Tile].temperature);
+    // The weed floor this map's climate grows, the one the starter's other kind turns into: brown or olive kelp on cool and mild
+    // maps, seagrass on warm ones (kelp stops where seagrass starts), or Bare where none grows (ADR 0023). It follows the tile's
+    // climate, so an older warm save can grow seagrass with no change to its map.
+    public static FloorMark WeedMark(Map map)
+    {
+        GenStep_Reef gen = GenStep_Reef.Settings;
+        float temperature = Find.WorldGrid[map.Tile].temperature;
+        return gen.SeagrassFor(temperature) ? FloorMark.Seagrass : gen.KelpFor(temperature);
+    }
 }
 
 // A constructor working on a reef out at sea stands still in deep water, so Waves must not send it ashore (StaysInWater). The

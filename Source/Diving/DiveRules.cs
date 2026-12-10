@@ -223,7 +223,7 @@ public static class DiveRules
 
     // One catch roll. diveSuccess is a multiplier for gear that helps a diver find fish (the mask, ticket 09); 1 without.
     // stockFraction is the stock fraction of the body of water at the dive cell (ADR 0013); empty water gives no chance at all.
-    // floorFactor is the sea floor's at the dive cell (FloorRules): above 1 over reef and kelp, where fish are densest.
+    // floorFactor is the sea floor's at the dive cell (FloorRules): above 1 over reef, kelp and seagrass, reef and kelp most.
     // yieldFactor is the difficulty's fishing yield factor (1, or 0.9 and 0.8 on the harder difficulties), as Odyssey's line
     // fishing uses it; the caller reads it, so this file stays plain C#.
     public static float CatchChance(int skillLevel, float divePower, float stockFraction, float diveSuccess = 1f, float floorFactor = 1f,

@@ -29,6 +29,7 @@ public class ArtificialReefBatch : Batch, INeedsWaves
     private const string KindCase = "spearfishing.artificial-reef-kind-plan-and-gizmo";
     private const string ColourCase = "spearfishing.artificial-reef-kelp-takes-map-colour";
     private const string ReloadKindCase = "spearfishing.artificial-reef-reload-keeps-kind";
+    private const string SeagrassCase = "spearfishing.artificial-reef-seagrass-nursery";
     private const string SettingsCase = "spearfishing.artificial-reef-nursery-settings";
     private const string BlockedCase = "spearfishing.artificial-reef-diver-skips-blocked-frame";
     // Construction skill both buildings need (ADR 0025, amended 2026-11-23); the harness gives test workers 10.
@@ -45,6 +46,7 @@ public class ArtificialReefBatch : Batch, INeedsWaves
         new PlannedCase(KindCase, Levels.Mechanical),
         new PlannedCase(ColourCase, Levels.Mechanical),
         new PlannedCase(ReloadKindCase, Levels.Mechanical),
+        new PlannedCase(SeagrassCase, Levels.Mechanical),
         new PlannedCase(SettingsCase, Levels.Mechanical),
         new PlannedCase(BlockedCase, Levels.Mechanical),
         new PlannedCase(SkillCase, Levels.Mechanical),
@@ -147,7 +149,7 @@ public class ArtificialReefBatch : Batch, INeedsWaves
         ctx.Setup($"Painted {site} into the nursery and placed a reef starter blueprint there (accepted {siteAccepted}) and 160 steel at {At(1, 3)} to {At(1, 5)}");
         int body = floor.BodyAt(site);
         float shareBefore = floor.Stock.ReefShare(body);
-        int reefBefore = floor.Stock.ReefCellCount(body);
+        float reefBefore = floor.Stock.ReefCellCount(body);
         TestTemperature.SetValue(null, WarmSea);
         Pawn builder = null;
         bool sawInWater = false, constructorTried = false, diverBuilding = false, frameWaited = false, buildTimedOut = false;
@@ -348,18 +350,18 @@ public class ArtificialReefBatch : Batch, INeedsWaves
         foreach (var cell in new[] { brownCell, oliveCell }) floor.PaintNursery(cell, true);
         TileTemperature.Set(map, 5f);
         var brownFrame = Kit.Place(ctx, Starter, brownCell, Rot4.North, null);
-        floor.PlanKind(brownCell, ArtificialReef.KelpMark(map));
+        floor.PlanKind(brownCell, ArtificialReef.WeedMark(map));
         Finish(brownFrame);
         TileTemperature.Set(map, 17f);
         var oliveFrame = Kit.Place(ctx, Starter, oliveCell, Rot4.North, null);
-        floor.PlanKind(oliveCell, ArtificialReef.KelpMark(map));
+        floor.PlanKind(oliveCell, ArtificialReef.WeedMark(map));
         Finish(oliveFrame);
         TileTemperature.Set(map, 5f);
         var reefFrame = Kit.Place(ctx, Reef, reefCell, Rot4.North, null);
         floor.PlanKind(reefCell, FloorMark.Reef);
         Finish(reefFrame);
         var keptFrame = Kit.Place(ctx, Reef, keptCell, Rot4.North, null);
-        floor.PlanKind(keptCell, ArtificialReef.KelpMark(map));
+        floor.PlanKind(keptCell, ArtificialReef.WeedMark(map));
         floor.SetMark(keptCell, FloorMark.Reef);
         Finish(keptFrame);
         TileTemperature.Set(map, tileBefore);
@@ -375,6 +377,70 @@ public class ArtificialReefBatch : Batch, INeedsWaves
             .Check(floor.MarkAt(brownCell) == FloorMark.KelpBrown && floor.MarkAt(oliveCell) == FloorMark.KelpOlive && floor.MarkAt(reefCell) == FloorMark.Reef &&
                    floor.MarkAt(keptCell) == FloorMark.Reef && framesGone && plansGone,
                 "a finished frame did not take its planned kind in the map's kelp colour, or a cell that was already reef lost its mark, or a plan was kept");
+
+        // Seagrass in the nursery (seagrass ticket 04): on a warm map the starter's button switches reef and seagrass and back, a
+        // frame keeps its delivered steel through it, a seagrass starter grows in half the days, finishing as seagrass, and the
+        // nursery then places seagrass frames beside it at half the frame steel and days.
+        TileTemperature.Set(map, 25f);
+        IntVec3 seaFrameCell = At(3, 0), seaStarterCell = At(6, 0), seaBesideCell = At(7, 0), seaReefStarterCell = At(10, 0);
+        foreach (var cell in new[] { seaFrameCell, seaStarterCell, seaBesideCell, seaReefStarterCell }) floor.PaintNursery(cell, true);
+        var seaFrame = (Frame)ThingMaker.MakeThing(Starter.frameDef);
+        seaFrame.SetFactionDirect(Faction.OfPlayer);
+        GenSpawn.Spawn(seaFrame, seaFrameCell, map);
+        floor.PlanKind(seaFrameCell, FloorMark.Reef);
+        var seaSteel = ThingMaker.MakeThing(ThingDefOf.Steel);
+        seaSteel.stackCount = 60;
+        seaFrame.resourceContainer.TryAdd(seaSteel);
+        FloorMark weed = ArtificialReef.WeedMark(map);
+        bool offersSeagrass = SwitchGizmo(seaFrame, FloorMark.Seagrass) != null;
+        SwitchGizmo(seaFrame, FloorMark.Seagrass)?.action();
+        bool switchedToSeagrass = floor.PlannedKind(seaFrameCell) == FloorMark.Seagrass;
+        string seagrassInspect = seaFrame.GetInspectString();
+        bool offersReefBack = SwitchGizmo(seaFrame, FloorMark.Reef) != null;
+        SwitchGizmo(seaFrame, FloorMark.Reef)?.action();
+        bool switchedBack = floor.PlannedKind(seaFrameCell) == FloorMark.Reef;
+        SwitchGizmo(seaFrame, FloorMark.Seagrass)?.action();
+        bool sameFrameKeepsSteel = !seaFrame.Destroyed && seaFrame.def == Starter.frameDef && seaFrame.resourceContainer.TotalStackCountOfDef(ThingDefOf.Steel) == 60 &&
+                                   floor.PlannedKind(seaFrameCell) == FloorMark.Seagrass;
+        seaFrame.Destroy(DestroyMode.Cancel);
+        floor.DropPlan(seaFrameCell);
+        var seaStarter = Kit.Place(ctx, Starter, seaStarterCell, Rot4.North, null);
+        floor.PlanKind(seaStarterCell, FloorMark.Seagrass);
+        var reefStarter = Kit.Place(ctx, Starter, seaReefStarterCell, Rot4.North, null);
+        floor.PlanKind(seaReefStarterCell, FloorMark.Reef);
+        int seagrassStarterDays = seaStarter.TryGetComp<CompArtificialReef>().TicksToReef / GenDate.TicksPerDay;
+        int reefStarterDays = reefStarter.TryGetComp<CompArtificialReef>().TicksToReef / GenDate.TicksPerDay;
+        reefStarter.Destroy(DestroyMode.Vanish);
+        floor.DropPlan(seaReefStarterCell);
+        floor.PaintNursery(seaReefStarterCell, false);
+        Finish(seaStarter);
+        bool starterGrewSeagrass = floor.MarkAt(seaStarterCell) == FloorMark.Seagrass && floor.IsGrown(seaStarterCell);
+        floor.PlaceNurseryFrames();
+        var seaBlueprint = seaBesideCell.GetThingList(map).OfType<Blueprint_Build>().FirstOrDefault();
+        bool seagrassBlueprint = seaBlueprint != null && seaBlueprint.def.entityDefToBuild == ArtificialReef.SeagrassDef && floor.PlannedKind(seaBesideCell) == FloorMark.Seagrass;
+        int seagrassBlueprintSteel = seaBlueprint == null ? -1 : Needed(seaBlueprint);
+        seaBlueprint?.Destroy(DestroyMode.Cancel);
+        var seaBuilt = Kit.Place(ctx, ArtificialReef.SeagrassDef, seaBesideCell, Rot4.North, null);
+        floor.PlanKind(seaBesideCell, FloorMark.Seagrass);
+        int seagrassFrameDays = seaBuilt.TryGetComp<CompArtificialReef>().TicksToReef / GenDate.TicksPerDay;
+        Finish(seaBuilt);
+        bool frameGrewSeagrass = floor.MarkAt(seaBesideCell) == FloorMark.Seagrass && floor.IsGrown(seaBesideCell);
+        TileTemperature.Set(map, tileBefore);
+        foreach (var cell in new[] { seaFrameCell, seaStarterCell, seaBesideCell }) floor.PaintNursery(cell, false);
+        ctx.Begin(SeagrassCase)
+            .Expect("weedOnWarmMap", "Seagrass").Expect("buttonOffersSeagrass", true).Expect("buttonOffersReefBack", true).Expect("steelKeptThroughSwitches", true)
+            .Expect("inspectNamesSeagrass", true).Expect("seagrassStarterDays", 8).Expect("reefStarterDays", 15).Expect("starterGrewSeagrass", true)
+            .Expect("nurseryBlueprintIsSeagrassFrame", true).Expect("seagrassFrameSteel", 10).Expect("seagrassFrameDays", 4).Expect("frameGrewSeagrass", true)
+            .Observe("weedOnWarmMap", weed).Observe("buttonOffersSeagrass", offersSeagrass).Observe("buttonOffersReefBack", offersReefBack)
+            .Observe("steelKeptThroughSwitches", sameFrameKeepsSteel && switchedToSeagrass && switchedBack)
+            .Observe("inspectNamesSeagrass", seagrassInspect.ToLowerInvariant().Contains("growing into seagrass")).Observe("seagrassStarterDays", seagrassStarterDays)
+            .Observe("reefStarterDays", reefStarterDays).Observe("starterGrewSeagrass", starterGrewSeagrass).Observe("nurseryBlueprintIsSeagrassFrame", seagrassBlueprint)
+            .Observe("seagrassFrameSteel", seagrassBlueprintSteel).Observe("seagrassFrameDays", seagrassFrameDays).Observe("frameGrewSeagrass", frameGrewSeagrass)
+            .Check(weed == FloorMark.Seagrass && offersSeagrass && offersReefBack && switchedToSeagrass && switchedBack && sameFrameKeepsSteel &&
+                   seagrassInspect.ToLowerInvariant().Contains("growing into seagrass") && seagrassStarterDays == NurseryRules.Half(NurserySettings.DefaultStarterDays) &&
+                   reefStarterDays == NurserySettings.DefaultStarterDays && starterGrewSeagrass && seagrassBlueprint &&
+                   seagrassBlueprintSteel == NurseryRules.Half(NurserySettings.DefaultFrameSteel) && seagrassFrameDays == NurseryRules.Half(NurserySettings.DefaultFrameDays) && frameGrewSeagrass,
+                "the seagrass nursery did not switch with delivered steel kept, grow in half the days, place seagrass frames at half the steel, or finish as seagrass");
 
         // The nursery settings (ticket 14): the frame's and starter's steel and days are mod settings. Changing the frame's steel
         // changes the def's cost, a new blueprint's needed steel and what a frame under construction still wants (vanilla reads
@@ -541,7 +607,7 @@ public class ArtificialReefBatch : Batch, INeedsWaves
         floor.PaintNursery(reloadCell, true);
         var reloadFrame = Kit.Place(ctx, Starter, reloadCell, Rot4.North, null);
         var reloadComp = reloadFrame.TryGetComp<CompArtificialReef>();
-        floor.PlanKind(reloadCell, ArtificialReef.KelpMark(map));
+        floor.PlanKind(reloadCell, ArtificialReef.WeedMark(map));
         reloadComp.Advance(reloadComp.TicksToReef / 4);
         TileTemperature.Set(map, tileBefore);
         ctx.Remember("reloadCell", map.cellIndices.CellToIndex(reloadCell).ToString(CultureInfo.InvariantCulture));

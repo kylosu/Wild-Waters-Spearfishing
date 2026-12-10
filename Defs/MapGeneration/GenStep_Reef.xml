@@ -23,6 +23,16 @@
       <kelpFadeRaise>0.3</kelpFadeRaise>
       <oliveKelpFrom>15</oliveKelpFrom>
       <noKelpFrom>22</noKelpFrom>
+      <!-- Seagrass (ADR 0030) on maps from noKelpFrom up, on cells that are not reef: from this many water cells out, at full
+           strength to seagrassFullTo, thinning out to none past seagrassMaxShoreDistance. Its own broader noise; the thresholds
+           give meadows on about 55-65% of the non-reef cells in the band. -->
+      <seagrassMinShoreDistance>2</seagrassMinShoreDistance>
+      <seagrassFullTo>9</seagrassFullTo>
+      <seagrassMaxShoreDistance>12</seagrassMaxShoreDistance>
+      <seagrassNearThreshold>-0.08</seagrassNearThreshold>
+      <seagrassFarThreshold>0.02</seagrassFarThreshold>
+      <seagrassFadeRaise>0.6</seagrassFadeRaise>
+      <seagrassNoiseFrequency>0.045</seagrassNoiseFrequency>
     </genStep>
   </GenStepDef>
 

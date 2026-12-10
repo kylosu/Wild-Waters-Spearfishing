@@ -195,7 +195,7 @@ public class ReefBatch : Batch
     {
         var report = ctx.Begin("spearfishing.reef-dive-spot-ranking");
         var fish = MapComponent_FishStock.Of(ctx.Map);
-        int zoneReef = zone?.Cells.Count(fish.IsReefOrKelp) ?? 0;
+        int zoneReef = zone?.Cells.Count(fish.IsHabitat) ?? 0;
         if (zone == null || zoneReef == 0 || zoneReef == zone.Cells.Count)
         {
             report.SetupFailed($"no spearfishing zone over both reef and bare floor (zone {zone?.Cells.Count ?? 0} cells, {zoneReef} reef)");
@@ -206,11 +206,11 @@ public class ReefBatch : Batch
         int reefPicks = 0, fitPicks = 0, reefWhenRuledOut = 0;
         for (int i = 0; i < Picks; i++)
         {
-            if (fish.IsReefOrKelp(zone.PickDiveSpot())) reefPicks++;
-            IntVec3 bare = zone.PickDiveSpot(c => !fish.IsReefOrKelp(c));
+            if (fish.IsHabitat(zone.PickDiveSpot())) reefPicks++;
+            IntVec3 bare = zone.PickDiveSpot(c => !fish.IsHabitat(c));
             if (!bare.IsValid) continue;
             fitPicks++;
-            if (fish.IsReefOrKelp(bare)) reefWhenRuledOut++;
+            if (fish.IsHabitat(bare)) reefWhenRuledOut++;
         }
         float pickShare = reefPicks / (float)Picks;
         // Eight samples all miss reef (1 - zoneShare)^8 of the time; without ranking reef would win zoneShare of the picks.

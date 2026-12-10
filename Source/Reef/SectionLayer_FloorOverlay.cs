@@ -187,20 +187,24 @@ public class SectionLayer_Reef : SectionLayer_FloorOverlay
     protected override bool AnyOnMap(MapComponent_FishStock floor) => floor.ReefCellCount > 0;
 }
 
-// Kelp, swaying: drawn each frame with KelpSway's copy of its mesh for that moment of the swell.
+// A floor that sways: drawn each frame with KelpSway's copy of its mesh for that moment of the swell (kelp, and seagrass at a
+// smaller amplitude).
 // Waves' shore veil (WavesBridge.SeaArtRenderQueue) sweeps opaque water-coloured bands over the first 21 or so cells off the
 // beach, which wiped the kelp out entirely as each swell passed. A faint second copy drawn just over the veil, where the dive
 // shadow is, keeps the kelp showing dimly through a band, as if further below the swell.
-public abstract class SectionLayer_Kelp : SectionLayer_FloorOverlay
+public abstract class SectionLayer_Swaying : SectionLayer_FloorOverlay
 {
     private const float ThroughSwell = 0.45f;
     private static readonly System.Collections.Generic.Dictionary<Material, Material> overVeil = new();
     private Mesh[] frames;
     private ulong framesKey;
 
-    protected SectionLayer_Kelp(Section section) : base(section)
+    protected SectionLayer_Swaying(Section section) : base(section)
     {
     }
+
+    // The share of kelp's sway this floor moves with.
+    protected virtual float SwayAmplitude => 1f;
 
     protected override void BeforeBuild()
     {
@@ -219,7 +223,7 @@ public abstract class SectionLayer_Kelp : SectionLayer_FloorOverlay
             frames = null;
             return;
         }
-        frames = KelpSway.BuildFrames(subMeshes[0], Map, frames, ref framesKey, Beyond);
+        frames = KelpSway.BuildFrames(subMeshes[0], Map, frames, ref framesKey, Beyond, SwayAmplitude);
         KelpSway.AttachFrames(this, frames, subMeshes[0].material);
     }
 
@@ -244,6 +248,30 @@ public abstract class SectionLayer_Kelp : SectionLayer_FloorOverlay
         overVeil[under] = faint;
         return faint;
     }
+}
+
+// Kelp: swaying at full amplitude.
+public abstract class SectionLayer_Kelp : SectionLayer_Swaying
+{
+    protected SectionLayer_Kelp(Section section) : base(section)
+    {
+    }
+}
+
+// Seagrass on warm coasts (art/seagrass/APPROVAL.md): short and bent at the base, so it sways at half kelp's amplitude. It
+// also draws beyond the map edge under Endless Horizon (seagrass ticket 05).
+public class SectionLayer_Seagrass : SectionLayer_Swaying
+{
+    private static Material material;
+
+    public SectionLayer_Seagrass(Section section) : base(section)
+    {
+    }
+
+    protected override FloorMark Mark => FloorMark.Seagrass;
+    protected override Material Material => material ??= MakeMaterial("Spearfishing/Terrain/SeagrassOverlay");
+    protected override bool AnyOnMap(MapComponent_FishStock floor) => floor.SeagrassCellCount > 0;
+    protected override float SwayAmplitude => KelpSway.SeagrassAmplitude;
 }
 
 // Kelp on cold coasts, brown (art/kelp/APPROVAL.md, B2).

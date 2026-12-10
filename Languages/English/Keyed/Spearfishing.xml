@@ -15,7 +15,7 @@
   <Spearfishing_ZoneFishStock>Fish stock: {0} ({1} of {2} fish)</Spearfishing_ZoneFishStock>
   <Spearfishing_ZoneFishRegrowth>Regrowing {0} fish a day</Spearfishing_ZoneFishRegrowth>
   <Spearfishing_ZoneFishRegrowthTip>Fish regrow fastest when the water is about half full, and slowly when it is nearly empty or nearly full.</Spearfishing_ZoneFishRegrowthTip>
-  <Spearfishing_ZoneFishRegrowthReefTip>Base regrowth {0} a day. Reef and kelp cover {1} of this water, adding {1}.</Spearfishing_ZoneFishRegrowthReefTip>
+  <Spearfishing_ZoneFishRegrowthReefTip>Base regrowth {0} a day. Reef, kelp and seagrass: {1} of this water, adding {1}. Seagrass counts half.</Spearfishing_ZoneFishRegrowthReefTip>
   <Spearfishing_ZoneNotWorthADive>Too few fish left to be worth a dive.</Spearfishing_ZoneNotWorthADive>
   <Spearfishing_ZoneFishDownLimit>Fish-down limit: {0}</Spearfishing_ZoneFishDownLimit>
   <Spearfishing_ZoneBelowFishDownLimit>Below this zone's fish-down limit. Divers wait until the fish come back.</Spearfishing_ZoneBelowFishDownLimit>
@@ -34,7 +34,7 @@
   <Spearfishing_DesignatorReefNurseryClearDesc>Take cells out of the reef nursery. Blueprints the nursery placed there are cancelled. Frames already under construction, starters and floor that has already become reef or kelp stay.</Spearfishing_DesignatorReefNurseryClearDesc>
   <Spearfishing_ReefNurseryReadout>Reef nursery: {0} grown, {1} waiting</Spearfishing_ReefNurseryReadout>
   <Spearfishing_RestoreRefused_NotSea>Only sea floor can be restored, not land, lakes or rivers.</Spearfishing_RestoreRefused_NotSea>
-  <Spearfishing_RestoreRefused_NotBare>This sea floor is already reef or kelp.</Spearfishing_RestoreRefused_NotBare>
+  <Spearfishing_RestoreRefused_NotBare>This sea floor is already reef, kelp or seagrass.</Spearfishing_RestoreRefused_NotBare>
   <Spearfishing_RestoreRefused_Recovering>This floor is already growing back after the urchins were culled.</Spearfishing_RestoreRefused_Recovering>
   <Spearfishing_SettingShallowWaterMode>Only shallow water can be fished without Waves. RimWorld: Waves adds deep water.</Spearfishing_SettingShallowWaterMode>
   <Spearfishing_SettingShallowWaterModeWavesLoaded>Only shallow water can be fished while Waves swimming is off or unavailable.</Spearfishing_SettingShallowWaterModeWavesLoaded>
@@ -55,7 +55,7 @@
   <Spearfishing_SettingFishStockManagement>Fish stock management</Spearfishing_SettingFishStockManagement>
   <Spearfishing_SettingFishStockManagementDesc>Fish regrow fastest when the water is about half full and slowly when it is nearly empty, and each spearfishing zone shows how many fish its water regrows a day. Each zone has a fish-down limit, half by default, and its divers stop when the water falls below it. Turn this off for the simple version: the water regrows the same number of fish each day until full, and divers stop when it falls below a quarter. Turning it off also removes the reef starter, the artificial reef and the hatchery, cancels any that are unfinished and refunds their materials, and clears the reef nursery. Built reefs and hatcheries stop until you turn it back on, and floor that has already become reef stays. Turning it off also stops urchin and invasive predator events and ends any under way. Switching keeps every body of water's fish.</Spearfishing_SettingFishStockManagementDesc>
   <Spearfishing_SettingUrchinEvents>Urchin events</Spearfishing_SettingUrchinEvents>
-  <Spearfishing_SettingUrchinEventsDesc>Now and then urchins graze a patch of reef and kelp in the sea down to bare rock. The bare patch speeds regrowth no more and spreads until divers cull it. Turning this off ends any urchin outbreak at once. Needs fish stock management.</Spearfishing_SettingUrchinEventsDesc>
+  <Spearfishing_SettingUrchinEventsDesc>Now and then urchins graze a patch of reef, kelp and seagrass in the sea down to bare rock. The bare patch speeds regrowth no more and spreads until divers cull it. Turning this off ends any urchin outbreak at once. Needs fish stock management.</Spearfishing_SettingUrchinEventsDesc>
   <Spearfishing_SettingInvasivePredatorEvents>Invasive predator events</Spearfishing_SettingInvasivePredatorEvents>
   <Spearfishing_SettingInvasivePredatorEventsDesc>Now and then invasive predators, lionfish at sea or snakeheads in lakes and rivers, arrive in a body of water and slow its regrowth as their numbers grow. Spearfishing there culls them. Turning this off ends any invasion at once. Needs fish stock management.</Spearfishing_SettingInvasivePredatorEventsDesc>
   <Spearfishing_PredatorLionfish>lionfish</Spearfishing_PredatorLionfish>
@@ -65,7 +65,7 @@
   <Spearfishing_PredatorsCulledLabel>Invasive {PREDATOR} culled</Spearfishing_PredatorsCulledLabel>
   <Spearfishing_PredatorsCulled>Your divers have culled the last of the invasive {PREDATOR} in the {WATER}. Its fish regrow at their full pace again.</Spearfishing_PredatorsCulled>
   <Spearfishing_UrchinsCulledLabel>Urchins culled</Spearfishing_UrchinsCulledLabel>
-  <Spearfishing_UrchinsCulled>Your divers have culled the last of the urchins in the sea. The culled reef and kelp will grow back over the next few days.</Spearfishing_UrchinsCulled>
+  <Spearfishing_UrchinsCulled>Your divers have culled the last of the urchins in the sea. The culled reef, kelp and seagrass will grow back over the next few days.</Spearfishing_UrchinsCulled>
   <Spearfishing_SettingSharkChance>Shark chance per trip: {0}</Spearfishing_SettingSharkChance>
   <Spearfishing_SettingSharkChanceDesc>The chance that a shark finds a spearfishing diver in deep ocean, rolled once per trip. It bites once, injuring the diver and taking their catch, and the diver heads home; a diver holding a speargun may drive it off first, with better Shooting giving better odds. Never in shallow ocean, lakes or rivers, and never while snorkeling. Set to 0 for no sharks.</Spearfishing_SettingSharkChanceDesc>
   <Spearfishing_SettingShowReefNursery>Show reef nursery</Spearfishing_SettingShowReefNursery>
@@ -100,14 +100,15 @@
   <Spearfishing_FloatingHome>{PAWN_labelShort} is exhausted, but {PAWN_possessive} buoy keeps {PAWN_objective} afloat for a slow swim home.</Spearfishing_FloatingHome>
   <Spearfishing_ArtificialReefRefused_NotSea>Artificial reefs go only on sea floor, not on land, lakes or rivers.</Spearfishing_ArtificialReefRefused_NotSea>
   <Spearfishing_ReefStarterRefused_NotNursery>A reef starter goes only inside the reef nursery.</Spearfishing_ReefStarterRefused_NotNursery>
-  <Spearfishing_ArtificialReefRefused_NotBare>This sea floor is already reef or kelp.</Spearfishing_ArtificialReefRefused_NotBare>
+  <Spearfishing_ArtificialReefRefused_NotBare>This sea floor is already reef, kelp or seagrass.</Spearfishing_ArtificialReefRefused_NotBare>
   <Spearfishing_BuildingReefFrame>building a reef frame</Spearfishing_BuildingReefFrame>
   <Spearfishing_ArtificialReefGrowing>Growing into {0}: {1} ({2} days left)</Spearfishing_ArtificialReefGrowing>
   <Spearfishing_ArtificialReefPaused>Growing into {0}: paused while fish stock management is off</Spearfishing_ArtificialReefPaused>
   <Spearfishing_FrameKindReef>reef</Spearfishing_FrameKindReef>
   <Spearfishing_FrameKindKelpBrown>brown kelp</Spearfishing_FrameKindKelpBrown>
   <Spearfishing_FrameKindKelpOlive>olive kelp</Spearfishing_FrameKindKelpOlive>
+  <Spearfishing_FrameKindSeagrass>seagrass</Spearfishing_FrameKindSeagrass>
   <Spearfishing_FrameGrowsInto>Growing into {0}</Spearfishing_FrameGrowsInto>
   <Spearfishing_FrameSwitchTo>Grow {0}</Spearfishing_FrameSwitchTo>
-  <Spearfishing_FrameSwitchToDesc>Change what this starter grows into. Every selected starter changes together. Kelp takes this map's colour. A built starter can't be switched.</Spearfishing_FrameSwitchToDesc>
+  <Spearfishing_FrameSwitchToDesc>Change what this starter grows into. Every selected starter changes together. Kelp takes this map's colour, and seagrass grows on warm coasts. A built starter can't be switched.</Spearfishing_FrameSwitchToDesc>
 </LanguageData>

@@ -7,13 +7,13 @@ namespace Spearfishing;
 // spearfishing zones on it share. Bodies are connected fishing water, found by a flood fill over the map's cells (indexed
 // z * width + x like RimWorld's CellIndices) through the four cardinal neighbours, since a swimmer can't slip diagonally
 // between two corners of land. The bodies are built on the first question and rebuilt on the first question after the
-// water changes; they are never saved, only each body's stock fraction is. Each body also counts its reef and kelp cells,
+// water changes; they are never saved, only each body's stock fraction is. Each body also counts its reef, kelp and seagrass cells,
 // which speed its logistic regrowth (ADR 0016).
 public sealed class FishStockModel
 {
     private readonly int width, height;
     private readonly Func<int, bool> isFishingWater;
-    private readonly Func<int, bool> isReefOrKelp;
+    private readonly Func<int, float> reefWeight;
 
     // The body each cell belongs to, -1 for no fishing water. Null until first built.
     private int[] bodyAt;
@@ -35,23 +35,24 @@ public sealed class FishStockModel
         // The body's lowest cell index: the flood fill starts there, so it is the same cell however often the body is found.
         public int FirstCell;
         public int Cells;
-        // Cells of the body with reef or kelp on their floor.
-        public int ReefCells;
+        // Cells of the body with reef or kelp on their floor, a seagrass cell counting half (FloorRules.ReefWeight, ADR 0030).
+        // Halves add up exactly in a float.
+        public float ReefCells;
         public float Capacity;
         public float Stock;
     }
 
     // isFishingWater says whether a cell index is fishing water. saved holds the fractions to restore; bodies it doesn't
-    // name start full. isReefOrKelp says whether a cell's floor is reef or kelp; null for none anywhere. savedWater is the
+    // name start full. reefWeight says how much a cell's floor counts toward the reef share (FloorRules.ReefWeight); null for none anywhere. savedWater is the
     // fishing water the saved fractions were recorded against, when that list differs from isFishingWater (a save from before
     // shallow freshwater was fishing water); null when they match.
     public FishStockModel(int width, int height, Func<int, bool> isFishingWater, IEnumerable<SavedBody> saved = null,
-        Func<int, bool> isReefOrKelp = null, Func<int, bool> savedWater = null)
+        Func<int, float> reefWeight = null, Func<int, bool> savedWater = null)
     {
         this.width = width;
         this.height = height;
         this.isFishingWater = isFishingWater;
-        this.isReefOrKelp = isReefOrKelp;
+        this.reefWeight = reefWeight;
         if (saved != null) pending = new List<SavedBody>(saved);
         if (pending != null && pending.Count > 0) this.savedWater = savedWater;
     }
@@ -116,23 +117,25 @@ public sealed class FishStockModel
 
     public float Capacity(int body) => Get(body)?.Capacity ?? 0f;
 
-    public int ReefCellCount(int body) => Get(body)?.ReefCells ?? 0;
+    // Weighted: reef and kelp cells plus half the seagrass cells.
+    public float ReefCellCount(int body) => Get(body)?.ReefCells ?? 0f;
 
-    // The share of a body's cells with reef or kelp on their floor, 0 to 1; 0 for no body.
+    // The weighted share of a body's cells with reef, kelp or seagrass on their floor, 0 to 1; 0 for no body.
     public float ReefShare(int body)
     {
         Body b = Get(body);
-        return b == null || b.Cells <= 0 ? 0f : (float)b.ReefCells / b.Cells;
+        return b == null || b.Cells <= 0 ? 0f : b.ReefCells / b.Cells;
     }
 
-    // One cell's floor changed between bare and reef or kelp. Updates its body's count in place; while the bodies wait to be
-    // found again this does nothing, since the next build counts every cell afresh.
-    public void Notify_FloorChanged(int cell, bool wasReefOrKelp, bool isReefOrKelp)
+    // One cell's floor changed from one reef weight to another (FloorRules.ReefWeight: bare 0, seagrass a half, reef and kelp 1).
+    // Updates its body's count in place; while the bodies wait to be found again this does nothing, since the next build
+    // counts every cell afresh.
+    public void Notify_FloorChanged(int cell, float oldWeight, float newWeight)
     {
-        if (stale || wasReefOrKelp == isReefOrKelp || cell < 0 || cell >= bodyAt.Length) return;
+        if (stale || oldWeight == newWeight || cell < 0 || cell >= bodyAt.Length) return;
         int body = bodyAt[cell];
         if (body < 0) return;
-        bodies[body].ReefCells += isReefOrKelp ? 1 : -1;
+        bodies[body].ReefCells += newWeight - oldWeight;
     }
 
     public float Stock(int body) => Get(body)?.Stock ?? 0f;
@@ -271,7 +274,7 @@ public sealed class FishStockModel
     private float PerDay(Body b, RegrowthRule rule)
     {
         float perDay = rule.PerDay(b.Stock, b.Capacity);
-        perDay = rule.ReefBoosts && b.Cells > 0 ? perDay * (1f + (float)b.ReefCells / b.Cells) : perDay;
+        perDay = rule.ReefBoosts && b.Cells > 0 ? perDay * (1f + b.ReefCells / b.Cells) : perDay;
         return perDay * (1f - PredatorCutOf(b));
     }
 
@@ -338,14 +341,15 @@ public sealed class FishStockModel
         {
             if (bodyAt[start] != Unvisited) continue;
             int id = bodies.Count;
-            int cells = 0, reefCells = 0;
+            int cells = 0;
+            float reefCells = 0f;
             bodyAt[start] = id;
             stack.Push(start);
             while (stack.Count > 0)
             {
                 int cell = stack.Pop();
                 cells++;
-                if (isReefOrKelp != null && isReefOrKelp(cell)) reefCells++;
+                if (reefWeight != null) reefCells += reefWeight(cell);
                 int x = cell % width;
                 if (x > 0) Visit(cell - 1, id, stack);
                 if (x < width - 1) Visit(cell + 1, id, stack);

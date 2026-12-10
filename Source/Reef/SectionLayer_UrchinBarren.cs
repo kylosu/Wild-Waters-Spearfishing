@@ -83,3 +83,15 @@ public class SectionLayer_UrchinBarrenKelpOlive : SectionLayer_UrchinBarren
     protected override FloorMark Mark => FloorMark.KelpOlive;
     protected override Material Material => material ??= MakeMaterial("Spearfishing/Terrain/UrchinBarrenKelpOlive");
 }
+
+public class SectionLayer_UrchinBarrenSeagrass : SectionLayer_UrchinBarren
+{
+    private static Material material;
+
+    public SectionLayer_UrchinBarrenSeagrass(Section section) : base(section)
+    {
+    }
+
+    protected override FloorMark Mark => FloorMark.Seagrass;
+    protected override Material Material => material ??= MakeMaterial("Spearfishing/Terrain/UrchinBarrenSeagrass");
+}

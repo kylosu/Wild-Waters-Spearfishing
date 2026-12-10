@@ -12,8 +12,9 @@ namespace Spearfishing;
 // distance from land, so reef is common close in, thins out further out and stops at maxShoreDistance, leaving good and poor
 // stretches of coast. Reef is placed the same way at every temperature. Kelp (ticket 38) comes from a second noise over the
 // same band, on cells that are not reef. Its look follows the map tile's average yearly temperature: brown below
-// oliveKelpFrom, olive up to noKelpFrom, and no kelp from there up. The tuning values are set in
-// Defs/MapGeneration/GenStep_Reef.xml.
+// oliveKelpFrom, olive up to noKelpFrom, and no kelp from there up. From noKelpFrom up, seagrass (ADR 0030) takes kelp's place:
+// broad meadows from a third, lower-frequency noise in a band near the beach, on cells that are not reef. The tuning values are
+// set in Defs/MapGeneration/GenStep_Reef.xml.
 public class GenStep_Reef : GenStep
 {
     // Ocean cells this close to land, counted in steps across water, can become reef. Within minShoreDistance the sea
@@ -36,12 +37,25 @@ public class GenStep_Reef : GenStep
     // Average yearly temperatures, in degrees C, where kelp turns from brown to olive and where it stops.
     public float oliveKelpFrom = 15f;
     public float noKelpFrom = 22f;
+    // Seagrass meadows on maps from noKelpFrom up: none within seagrassMinShoreDistance of land, full strength out to
+    // seagrassFullTo, then the threshold rises by seagrassFadeRaise until none lie past seagrassMaxShoreDistance. Noise above the
+    // threshold is seagrass: seagrassNearThreshold at seagrassMinShoreDistance, seagrassFarThreshold at seagrassFullTo.
+    public int seagrassMinShoreDistance = 2;
+    public int seagrassFullTo = 9;
+    public int seagrassMaxShoreDistance = 12;
+    public float seagrassNearThreshold = -0.08f;
+    public float seagrassFarThreshold = 0.02f;
+    public float seagrassFadeRaise = 0.6f;
+    public float seagrassNoiseFrequency = 0.045f;
 
     public static GenStep_Reef Settings => (GenStep_Reef)ReefDefOf.Spearfishing_Reef.genStep;
 
     // The kelp a map with this average yearly temperature gets: brown, olive, or none (Bare).
     public FloorMark KelpFor(float temperature) =>
         temperature >= noKelpFrom ? FloorMark.Bare : temperature >= oliveKelpFrom ? FloorMark.KelpOlive : FloorMark.KelpBrown;
+
+    // Whether a map with this average yearly temperature gets seagrass: where kelp stops.
+    public bool SeagrassFor(float temperature) => temperature >= noKelpFrom;
 
     public override int SeedPart => 482915307;
 
@@ -95,7 +109,11 @@ public class GenStep_Reef : GenStep
         float span = UnityEngine.Mathf.Max(1, maxShoreDistance - minShoreDistance);
         // Seeded after the reef noise, so reef lies exactly where it did before kelp.
         var kelpNoise = new Perlin(noiseFrequency, 2.0, 0.5, 3, Rand.Range(0, int.MaxValue), QualityMode.Medium);
-        FloorMark kelp = KelpFor(Find.WorldGrid[map.Tile].temperature);
+        float temperature = Find.WorldGrid[map.Tile].temperature;
+        FloorMark kelp = KelpFor(temperature);
+        // Seeded after the kelp noise, so reef and kelp lie exactly where they did before seagrass.
+        var seagrassNoise = new Perlin(seagrassNoiseFrequency, 2.0, 0.5, 3, Rand.Range(0, int.MaxValue), QualityMode.Medium);
+        bool seagrass = SeagrassFor(temperature);
         var floor = MapComponent_FishStock.Of(map);
         for (int i = 0; i < count; i++)
         {
@@ -107,7 +125,17 @@ public class GenStep_Reef : GenStep
                 floor.SetMark(c, FloorMark.Reef);
             else if (kelp != FloorMark.Bare && dist >= kelpMinShoreDistance && kelpNoise.GetValue(c.x, 0.0, c.z) > KelpThreshold(dist, along))
                 floor.SetMark(c, kelp);
+            else if (seagrass && dist <= seagrassMaxShoreDistance && dist >= seagrassMinShoreDistance &&
+                     seagrassNoise.GetValue(c.x, 0.0, c.z) > SeagrassThreshold(dist))
+                floor.SetMark(c, FloorMark.Seagrass);
         }
+    }
+
+    private float SeagrassThreshold(int dist)
+    {
+        float along = UnityEngine.Mathf.Clamp01((dist - seagrassMinShoreDistance) / (float)UnityEngine.Mathf.Max(1, seagrassFullTo - seagrassMinShoreDistance));
+        float fade = UnityEngine.Mathf.Clamp01((dist - seagrassFullTo) / (float)UnityEngine.Mathf.Max(1, seagrassMaxShoreDistance - seagrassFullTo));
+        return UnityEngine.Mathf.Lerp(seagrassNearThreshold, seagrassFarThreshold, along) + seagrassFadeRaise * fade;
     }
 
     private float KelpThreshold(int dist, float along)

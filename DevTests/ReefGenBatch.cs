@@ -37,10 +37,12 @@ public class ReefGenBatch : Batch
         new PlannedCase("spearfishing.kelp-by-climate", Levels.Mechanical),
         new PlannedCase("spearfishing.kelp-catch-like-reef", Levels.Mechanical),
         new PlannedCase("spearfishing.reefgen-sea-reef-share", Levels.Mechanical),
+        new PlannedCase("spearfishing.seagrass-by-climate", Levels.Mechanical),
     };
 
-    // Fish recovery ticket 01: each generated map's sea body and its reef and kelp share, the boost its regrowth gets.
-    private static readonly List<(string name, int size, int cells, int reef, int counted, float share)> seaShares = new();
+    // Fish recovery ticket 01: each generated map's sea body and its weighted reef, kelp and seagrass share (seagrass counting
+    // half, ADR 0030), the boost its regrowth gets.
+    private static readonly List<(string name, int size, int cells, float reef, float counted, float share)> seaShares = new();
 
     // Ticket 38's climate maps: smaller than the main map, as they only need a stretch of coast each.
     private const int ClimateSize = 200;
@@ -175,8 +177,8 @@ public class ReefGenBatch : Batch
         SeaShare(map, "temperate");
         // The sea-share case measures every climate map, so it runs them all as kelp-by-climate does.
         if (ctx.Selected("spearfishing.reefgen-sea-reef-share") || ctx.Selected("spearfishing.kelp-by-climate") ||
-            ctx.Selected("spearfishing.kelp-catch-like-reef"))
-            foreach (var wait in Climates(ctx)) yield return wait;
+            ctx.Selected("spearfishing.kelp-catch-like-reef") || ctx.Selected("spearfishing.seagrass-by-climate"))
+            foreach (var wait in Climates(ctx, map)) yield return wait;
         SeaShareCase(ctx);
         Current.Game.CurrentMap = map;
         CameraJumper.TryHideWorld();
@@ -185,7 +187,7 @@ public class ReefGenBatch : Batch
         int reverted = 0;
         foreach (var c in map.AllCells)
         {
-            if (!MapComponent_FishStock.Of(map).IsReefOrKelp(c)) continue;
+            if (!MapComponent_FishStock.Of(map).MarkAt(c).IsHabitat()) continue;
             MapComponent_FishStock.Of(map).SetMark(c, FloorMark.Bare);
             reverted++;
         }
@@ -201,7 +203,8 @@ public class ReefGenBatch : Batch
     {
         int tileId = int.Parse(ctx.Recall("tile") ?? "-1", CultureInfo.InvariantCulture);
         var map = Find.Maps.FirstOrDefault(m => (int)m.Tile == tileId);
-        int reef = map == null ? -1 : MapComponent_FishStock.Of(map).ReefCellCount + MapComponent_FishStock.Of(map).KelpCellCount;
+        int reef = map == null ? -1 : MapComponent_FishStock.Of(map).ReefCellCount + MapComponent_FishStock.Of(map).KelpCellCount +
+                                      MapComponent_FishStock.Of(map).SeagrassCellCount;
         var zones = map == null ? new List<Zone_Spearfishing>() : map.zoneManager.AllZones.OfType<Zone_Spearfishing>().ToList();
         var reefZone = zones.FirstOrDefault(z => z.ID.ToString(CultureInfo.InvariantCulture) == ctx.Recall("reefZone"));
         var bareZone = zones.FirstOrDefault(z => z.ID.ToString(CultureInfo.InvariantCulture) == ctx.Recall("bareZone"));
@@ -224,7 +227,7 @@ public class ReefGenBatch : Batch
     // oliveKelpFrom, olive kelp from there to noKelpFrom, and none above. The batch settles a coastal tile in each band, generates
     // its map, counts each mark, shows the coast (held at 1x for the clip in a recorded run), then removes the map again so the
     // reload stays as before. On the cold map, equal zones over kelp and reef take the same catches.
-    private static IEnumerable<Wait> Climates(BatchContext ctx)
+    private static IEnumerable<Wait> Climates(BatchContext ctx, Map temperate)
     {
         var step = GenStep_Reef.Settings;
         var bands = new (string name, FloorMark kelp, System.Func<float, bool> ideal, System.Func<float, bool> allowed)[]
@@ -237,6 +240,13 @@ public class ReefGenBatch : Batch
             .Expect("cold", "reef > 0, brown kelp > 0, olive kelp 0")
             .Expect("mild", $"{step.oliveKelpFrom:0}-{step.noKelpFrom:0} C: reef > 0, olive kelp > 0, brown kelp 0")
             .Expect("hot", $">= {step.noKelpFrom:0} C: reef > 0, no kelp");
+        var grass = ctx.Begin("spearfishing.seagrass-by-climate")
+            .Expect("cold", "no seagrass").Expect("mild", "no seagrass")
+            .Expect("hot", $"seagrass > 0, all {step.seagrassMinShoreDistance}-{step.seagrassMaxShoreDistance} cells from land, "
+                           + $"on {CoverageLow:0%}-{CoverageHigh:0%} of the non-reef ocean cells {step.seagrassMinShoreDistance}-{step.seagrassFullTo} out");
+        grass.Expect("temperate", "seagrass as for its temperature, as hot or cold above");
+        bool grassPass = SeagrassOk(grass, temperate, "temperate", step.SeagrassFor(Find.WorldGrid[temperate.Tile].temperature));
+        string grassFailed = grassPass ? null : "the temperate map's seagrass did not match its temperature or band";
         bool pass = true;
         string failed = null;
         for (int b = 0; b < bands.Length; b++)
@@ -244,7 +254,7 @@ public class ReefGenBatch : Batch
             var band = bands[b];
             // Only the cold map serves kelp-catch-like-reef.
             if (!ctx.Selected("spearfishing.kelp-by-climate") && !ctx.Selected("spearfishing.reefgen-sea-reef-share") &&
-                band.kelp != FloorMark.KelpBrown) continue;
+                !ctx.Selected("spearfishing.seagrass-by-climate") && band.kelp != FloorMark.KelpBrown) continue;
             PlanetTile tile;
             Rand.PushState(Find.World.info.Seed ^ (0x4b31 + b));
             try
@@ -282,6 +292,11 @@ public class ReefGenBatch : Batch
                 _ => brown == 0 && olive == 0,
             };
             if (!ok) { pass = false; failed ??= $"the {band.name} map's floor marks did not match its temperature"; }
+            if (!SeagrassOk(grass, map, band.name, band.kelp == FloorMark.Bare))
+            {
+                grassPass = false;
+                grassFailed ??= $"the {band.name} map's seagrass did not match its temperature or band";
+            }
             report.Observe(band.name, $"tile {(int)tile} ({Find.WorldGrid[tile].PrimaryBiome.defName}) at " +
                                       $"{temperature.ToString("0.0", CultureInfo.InvariantCulture)} C: reef {reef}, brown kelp {brown}, olive kelp {olive}");
             ctx.Setup($"Settled a {band.name} coastal tile {(int)tile} ({temperature.ToString("0.0", CultureInfo.InvariantCulture)} C) and generated its {map.Size.x}x{map.Size.z} map");
@@ -297,7 +312,42 @@ public class ReefGenBatch : Batch
             settlement.Destroy();
         }
         report.Check(pass, failed ?? "");
+        grass.Check(grassPass, grassFailed ?? "");
     }
+
+    // The meadow coverage the generator's seagrass thresholds aim for (spec "Defaults": about 55-65%), with room for one map's noise.
+    private const float CoverageLow = 0.45f, CoverageHigh = 0.75f;
+
+    // Seagrass ticket 01: a hot map has seagrass only within its shore band and on a good share of the non-reef cells in the full
+    // band; a cooler map has none. Distances are counted across vanilla ocean, as the generator counts them.
+    private static bool SeagrassOk(CaseScope grass, Map map, string name, bool hot)
+    {
+        var step = GenStep_Reef.Settings;
+        var floor = MapComponent_FishStock.Of(map);
+        int[] distance = ShoreDistance(map, step.maxShoreDistance, IsVanillaOcean);
+        int seagrass = 0, outside = 0, fullBand = 0, fullBandGrass = 0, fullBandReef = 0;
+        foreach (var c in map.AllCells)
+        {
+            int d = distance[map.cellIndices.CellToIndex(c)];
+            var mark = floor.MarkAt(c);
+            if (mark == FloorMark.Seagrass)
+            {
+                seagrass++;
+                if (d < step.seagrassMinShoreDistance || d > step.seagrassMaxShoreDistance) outside++;
+            }
+            if (d < step.seagrassMinShoreDistance || d > step.seagrassFullTo) continue;
+            if (mark == FloorMark.Reef) { fullBandReef++; continue; }
+            fullBand++;
+            if (mark == FloorMark.Seagrass) fullBandGrass++;
+        }
+        float coverage = fullBand > 0 ? (float)fullBandGrass / fullBand : 0f;
+        grass.Observe(name, $"{Find.WorldGrid[map.Tile].temperature.ToString("0.0", CultureInfo.InvariantCulture)} C: seagrass {seagrass}, "
+                            + $"outside the band {outside}, reef {fullBandReef} and seagrass {fullBandGrass} of {fullBand} other ocean cells "
+                            + $"{step.seagrassMinShoreDistance}-{step.seagrassFullTo} out: coverage {coverage.ToString("0.000", CultureInfo.InvariantCulture)}");
+        return hot ? seagrass > 0 && outside == 0 && coverage >= CoverageLow && coverage <= CoverageHigh : seagrass == 0;
+    }
+
+    private static bool IsVanillaOcean(TerrainDef def) => def == TerrainDefOf.WaterOceanShallow || def == TerrainDefOf.WaterOceanDeep;
 
     // Shows the richest 22x22 stretch of that map's coast at midday, in a screenshot, and holds it for a recorded clip.
     private static IEnumerable<Wait> ShowCoast(BatchContext ctx, Map map, string name, FloorMark kelp)
@@ -402,7 +452,7 @@ public class ReefGenBatch : Batch
             return;
         }
         int sea = oceanPerBody.OrderByDescending(kv => kv.Value).First().Key;
-        int counted = map.AllCells.Count(c => model.BodyAt(map.cellIndices.CellToIndex(c)) == sea && floor.IsReefOrKelp(c));
+        float counted = map.AllCells.Where(c => model.BodyAt(map.cellIndices.CellToIndex(c)) == sea).Sum(c => floor.ReefWeightAt(c));
         seaShares.Add((name, map.Size.x, model.CellCount(sea), model.ReefCellCount(sea), counted, model.ReefShare(sea)));
     }
 
@@ -416,9 +466,9 @@ public class ReefGenBatch : Batch
         bool counts = seaShares.Count == 4;
         foreach (var s in seaShares)
         {
-            counts &= s.cells > 0 && s.reef == s.counted && s.share is > 0f and < 1f;
+            counts &= s.cells > 0 && UnityEngine.Mathf.Approximately(s.reef, s.counted) && s.share is > 0f and < 1f;
             float peak = FishStockRules.CapacityCap * FishStockRules.LogisticGrowthRate / 4f * (1f + s.share);
-            report.Observe(s.name, $"{s.size}x{s.size} map: sea {s.cells} cells, reef and kelp {s.reef} (marks {s.counted}), " +
+            report.Observe(s.name, $"{s.size}x{s.size} map: sea {s.cells} cells, weighted reef, kelp and seagrass {s.reef} (marks {s.counted}), " +
                                    $"share {s.share.ToString("0.000", CultureInfo.InvariantCulture)}, full-sea peak {peak.ToString("0.0", CultureInfo.InvariantCulture)} fish a day");
         }
         float mean = seaShares.Count > 0 ? seaShares.Average(s => s.share) : 0f;
@@ -445,13 +495,15 @@ public class ReefGenBatch : Batch
         return t.PrimaryBiome == BiomeDefOf.TemperateForest && (t.hilliness == Hilliness.Flat || t.hilliness == Hilliness.SmallHills);
     }
 
-    // Steps across ocean or reef to the nearest land, 1 next to land; 0 beyond maxDistance or for cells that are not sea.
-    private static int[] ShoreDistance(Map map, int maxDistance)
+    // Steps across ocean or reef to the nearest land, 1 next to land; 0 beyond maxDistance or for cells that are not sea. `sea`
+    // picks the sea terrain, WavesBridge.IsSea by default.
+    private static int[] ShoreDistance(Map map, int maxDistance, System.Func<TerrainDef, bool> sea = null)
     {
         var indices = map.cellIndices;
         var distance = new int[indices.NumGridCells];
         var queue = new Queue<IntVec3>();
-        bool Sea(IntVec3 c) => WavesBridge.IsSea(map.terrainGrid.TerrainAt(c));
+        sea ??= WavesBridge.IsSea;
+        bool Sea(IntVec3 c) => sea(map.terrainGrid.TerrainAt(c));
         foreach (var c in map.AllCells)
         {
             if (!Sea(c) || !GenAdj.CardinalDirections.Any(d => (c + d).InBounds(map) && !Sea(c + d))) continue;

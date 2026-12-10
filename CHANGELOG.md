@@ -2,6 +2,21 @@
 
 <!-- Agent read route: read only the newest relevant release; locate older versions by searching `^## ` headings. -->
 
+## 2026-12-10
+
+Version 0.5.0.
+
+### Added
+
+- Warm coasts, 22°C and up where kelp stops, now get seagrass: broad meadows from two cells off the beach, thinning out about 12 cells out, with reef taking priority where they meet. Dives over seagrass succeed a quarter more often than over bare floor, against half again for reef and kelp. Divers rank it between reef and bare floor, and it counts for half as much as reef toward its water's regrowth. It sways gently in the swell. New coastal maps only; lakes, rivers and cooler coasts get none.
+- Urchins graze seagrass, and culled cells grow it back like reef and kelp.
+- The artificial reef grows seagrass beside seagrass, for half the steel and half the days of a reef frame. The starter frame's button switches between reef and seagrass on a warm coast.
+- With Endless Horizon, seagrass carries on past the map edge with the reef and kelp.
+
+### Changed
+
+- The zone panel's regrowth tooltip now reads "Reef, kelp and seagrass". Russian and Chinese (Simplified) are updated.
+
 ## 2026-12-09
 
 Version 0.4.0.

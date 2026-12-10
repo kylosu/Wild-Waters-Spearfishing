@@ -71,6 +71,7 @@ public class HorizonBatch : Batch
     private static readonly Dictionary<FloorMark, Type> FloorLayers = new()
     {
         [FloorMark.Reef] = typeof(SectionLayer_Reef), [FloorMark.KelpBrown] = typeof(SectionLayer_KelpBrown), [FloorMark.KelpOlive] = typeof(SectionLayer_KelpOlive),
+        [FloorMark.Seagrass] = typeof(SectionLayer_Seagrass),
     };
 
     // Soft surf's layers that carry on beyond the edge (tickets 03 and 04).
@@ -490,9 +491,9 @@ public class HorizonBatch : Batch
     }
 
     // Marks beyond the edge, over the whole ring: reef, kelp, and the cells where two layouts differ.
-    private static (int reef, int kelp, int differ) CountBeyond(Map map, EdgeReefLayout a, EdgeReefLayout b = null)
+    private static (int reef, int kelp, int differ, int seagrass) CountBeyond(Map map, EdgeReefLayout a, EdgeReefLayout b = null)
     {
-        int reef = 0, kelp = 0, differ = 0, r = a.Ring;
+        int reef = 0, kelp = 0, differ = 0, seagrass = 0, r = a.Ring;
         for (int z = -r; z < map.Size.z + r; z++)
             for (int x = -r; x < map.Size.x + r; x++)
             {
@@ -500,9 +501,10 @@ public class HorizonBatch : Batch
                 var m = a.MarkAt(x, z);
                 if (m == FloorMark.Reef) reef++;
                 else if (m.IsKelp()) kelp++;
+                else if (m == FloorMark.Seagrass) seagrass++;
                 if (b != null && b.MarkAt(x, z) != m) differ++;
             }
-        return (reef, kelp, differ);
+        return (reef, kelp, differ, seagrass);
     }
 
     private IEnumerable<Wait> ReefCases(BatchContext ctx, Map map)
@@ -519,19 +521,21 @@ public class HorizonBatch : Batch
         int inlandWithFloor = grid.Count(r => !NearSea(map, r) && FloorLayers.Values.Any(t => HasLayer(r, t)));
         int nearWithoutFloor = nearSea.Count(r => FloorLayers.Values.Any(t => !HasLayer(r, t)));
         var meshes = FloorLayers.ToDictionary(kv => kv.Key, kv => grid.Count(r => HasFloorMesh(LayerAt(r, kv.Value))));
-        var totals = layout == null ? (0, 0, 0) : CountBeyond(map, layout);
+        var totals = layout == null ? (0, 0, 0, 0) : CountBeyond(map, layout);
         ctx.Begin(ReefStrips)
             .Expect("layout", "present").Expect("mapMarks", "> 0").Expect("stripsWithReefMesh", "> 0").Expect("inlandStripsWithFloorLayers", 0)
-            .Expect("nearSeaStripsMissingAFloorLayer", 0)
-            .Observe("layout", layout == null ? "none" : "present").Observe("mapMarks", floor.ReefCellCount + floor.KelpCellCount)
+            .Expect("nearSeaStripsMissingAFloorLayer", 0).Expect("stripsWithSeagrassMesh", floor.SeagrassCellCount > 0 ? "> 0" : "0")
+            .Observe("layout", layout == null ? "none" : "present").Observe("mapMarks", floor.ReefCellCount + floor.KelpCellCount + floor.SeagrassCellCount)
             .Observe("mapReef", floor.ReefCellCount).Observe("mapKelp", floor.KelpCellCount)
             .Observe("beyondReef", totals.Item1).Observe("beyondKelp", totals.Item2)
             .Observe("strips", grid.Count).Observe("stripsNearSea", nearSea.Count)
             .Observe("stripsWithReefMesh", meshes[FloorMark.Reef]).Observe("stripsWithBrownKelpMesh", meshes[FloorMark.KelpBrown])
-            .Observe("stripsWithOliveKelpMesh", meshes[FloorMark.KelpOlive])
+            .Observe("stripsWithOliveKelpMesh", meshes[FloorMark.KelpOlive]).Observe("mapSeagrass", floor.SeagrassCellCount)
+            .Observe("beyondSeagrass", totals.Item4).Observe("stripsWithSeagrassMesh", meshes[FloorMark.Seagrass])
             .Observe("inlandStripsWithFloorLayers", inlandWithFloor).Observe("nearSeaStripsMissingAFloorLayer", nearWithoutFloor)
-            .Check(layout != null && floor.ReefCellCount + floor.KelpCellCount > 0 && meshes[FloorMark.Reef] > 0 && inlandWithFloor == 0 && nearWithoutFloor == 0,
-                "the strips near sea have no reef mesh, or a strip inland has a floor layer");
+            .Check(layout != null && floor.ReefCellCount + floor.KelpCellCount + floor.SeagrassCellCount > 0 && meshes[FloorMark.Reef] > 0 && inlandWithFloor == 0 && nearWithoutFloor == 0
+                    && (floor.SeagrassCellCount == 0 || (totals.Item4 > 0 && meshes[FloorMark.Seagrass] > 0)),
+                "the strips near sea have no reef mesh, or a strip inland has a floor layer, or a map with seagrass has none beyond the edge");
 
         // ---- A patch touching the edge carries on into the band, and the strip there draws it ----
         int patchCells = 0, bandCells = 0, mismatched = 0, notDrawn = 0;
@@ -540,7 +544,7 @@ public class HorizonBatch : Batch
         foreach (var (cell, dir) in BorderCells(map))
         {
             var mark = floor.GeneratedMarkAt(cell);
-            if (mark == FloorMark.Bare) continue;
+            if (!mark.IsHabitat()) continue;
             patchCells++;
             for (int k = 1; k <= ReefBeyondEdge.CarryOverBand; k++)
             {
@@ -562,15 +566,15 @@ public class HorizonBatch : Batch
             }
         }
         ctx.Begin(ReefCarry)
-            .Expect("edgeCellsWithReefOrKelp", "> 0").Expect("bandCellsChecked", "> 0").Expect("bandCellsNotCopied", 0).Expect("firstBandCellsNotDrawn", 0)
-            .Observe("edgeCellsWithReefOrKelp", patchCells).Observe("bandCellsChecked", bandCells).Observe("bandCellsNotCopied", mismatched)
+            .Expect("edgeCellsWithMarks", "> 0").Expect("bandCellsChecked", "> 0").Expect("bandCellsNotCopied", 0).Expect("firstBandCellsNotDrawn", 0)
+            .Observe("edgeCellsWithMarks", patchCells).Observe("bandCellsChecked", bandCells).Observe("bandCellsNotCopied", mismatched)
             .Observe("firstMismatch", example ?? "none").Observe("firstBandCellsNotDrawn", notDrawn)
             .Check(patchCells > 0 && bandCells > 0 && mismatched == 0 && notDrawn == 0,
-                "a reef or kelp patch on the map edge did not carry on into the carry-over band, or the strip there did not draw it");
+                "a reef, kelp or seagrass patch on the map edge did not carry on into the carry-over band, or the strip there did not draw it");
 
         // ---- The same marks every time they are laid out ----
         var again = ReefBeyondEdge.GenerateForDeveloperTests(map);
-        var compared = layout == null || again == null ? (0, 0, -1) : CountBeyond(map, layout, again);
+        var compared = layout == null || again == null ? (0, 0, -1, 0) : CountBeyond(map, layout, again);
         ctx.Begin(ReefSame)
             .Expect("marksBeyond", "> 0").Expect("cellsDiffering", 0)
             .Observe("marksBeyond", compared.Item1 + compared.Item2).Observe("cellsDiffering", compared.Item3)
@@ -597,7 +601,7 @@ public class HorizonBatch : Batch
         ctx.Setup($"Developer cleared all {saved.Count} reef and kelp marks from the map's reef grid and asked Endless Horizon to rebuild the edge, as for a map from a save made before the mod");
         foreach (var w in Refreshed(map, shownBefore)) yield return w;
         var empty = ReefBeyondEdge.For(map);
-        var emptyTotals = empty == null ? (-1, -1, 0) : CountBeyond(map, empty);
+        var emptyTotals = empty == null ? (-1, -1, 0, 0) : CountBeyond(map, empty);
         int emptyMeshes = EdgeLayers(map).Count(s => FloorLayers.Values.Contains(s.layer.GetType()) && HasFloorMesh(s.layer));
         foreach (var (c, m) in saved) floor.SetMark(c, m);
         shownBefore = HorizonEdge.RingsShownForDeveloperTests;
@@ -607,8 +611,8 @@ public class HorizonBatch : Batch
         ctx.Begin(ReefEmpty)
             .Expect("layoutAny", false).Expect("marksBeyond", 0).Expect("floorMeshesOnStrips", 0).Expect("marksRestored", saved.Count)
             .Observe("layoutAny", empty?.Any.ToString() ?? "no layout").Observe("marksBeyond", emptyTotals.Item1 + emptyTotals.Item2)
-            .Observe("floorMeshesOnStrips", emptyMeshes).Observe("marksRestored", floor.ReefCellCount + floor.KelpCellCount)
-            .Check(empty is { Any: false } && emptyTotals.Item1 + emptyTotals.Item2 == 0 && emptyMeshes == 0 && floor.ReefCellCount + floor.KelpCellCount == saved.Count,
+            .Observe("floorMeshesOnStrips", emptyMeshes).Observe("marksRestored", floor.ReefCellCount + floor.KelpCellCount + floor.SeagrassCellCount)
+            .Check(empty is { Any: false } && emptyTotals.Item1 + emptyTotals.Item2 == 0 && emptyMeshes == 0 && floor.ReefCellCount + floor.KelpCellCount + floor.SeagrassCellCount == saved.Count,
                 "with an empty reef grid the edge still laid out or drew reef or kelp");
     }
 
@@ -695,7 +699,8 @@ public class HorizonBatch : Batch
             foreach (var w in Settled(map)) yield return w;
             var floor = MapComponent_FishStock.Of(map);
             var layout = ReefBeyondEdge.For(map);
-            var totals = layout == null ? (-1, -1, 0) : CountBeyond(map, layout);
+            var totals = layout == null ? (-1, -1, 0, 0) : CountBeyond(map, layout);
+            int seagrassMeshes = EdgeLayers(map).Count(s => s.layer is SectionLayer_Seagrass && HasFloorMesh(s.layer));
             int kelpMeshes = EdgeLayers(map).Count(s => s.layer is SectionLayer_Kelp && HasFloorMesh(s.layer));
             // On the cold coast, a look check with soft surf on: surf, reef and kelp crossing the edge into Endless Horizon's fog,
             // at the border cell with the most kelp carried over.
@@ -721,13 +726,17 @@ public class HorizonBatch : Batch
             else if (!hot) foreach (var w in FramesFreedCase(ctx, map)) yield return w;
             var c = ctx.Begin(id)
                 .Expect("mapKelp", hot ? "0" : "> 0").Expect("layout", "present").Expect("kelpBeyond", hot ? "0" : "> 0")
-                .Expect("stripsWithKelpMesh", hot ? "0" : "> 0")
+                .Expect("stripsWithKelpMesh", hot ? "0" : "> 0").Expect("mapSeagrass", hot ? "> 0" : "0").Expect("seagrassBeyond", hot ? "> 0" : "0")
+                .Expect("stripsWithSeagrassMesh", hot ? "> 0" : "0")
                 .Observe("temperature", Find.WorldGrid[tile].temperature).Observe("mapReef", floor.ReefCellCount).Observe("mapKelp", floor.KelpCellCount)
                 .Observe("layout", layout == null ? "none" : "present").Observe("reefBeyond", totals.Item1).Observe("kelpBeyond", totals.Item2)
-                .Observe("stripsWithKelpMesh", kelpMeshes);
+                .Observe("stripsWithKelpMesh", kelpMeshes).Observe("mapSeagrass", floor.SeagrassCellCount).Observe("seagrassBeyond", totals.Item4)
+                .Observe("stripsWithSeagrassMesh", seagrassMeshes);
             foreach (var s in shots) c.Evidence("screenshot " + s);
-            if (hot) c.Check(floor.KelpCellCount == 0 && layout != null && totals.Item2 == 0 && kelpMeshes == 0, "a hot map got kelp beyond the edge");
-            else c.Check(floor.KelpCellCount > 0 && layout != null && totals.Item2 > 0 && kelpMeshes > 0, "a cold map got no kelp beyond the edge, or the strips drew none");
+            if (hot) c.Check(floor.KelpCellCount == 0 && layout != null && totals.Item2 == 0 && kelpMeshes == 0 && floor.SeagrassCellCount > 0 && totals.Item4 > 0 && seagrassMeshes > 0,
+                "a hot map got kelp beyond the edge, or no seagrass beyond it or on the strips");
+            else c.Check(floor.KelpCellCount > 0 && layout != null && totals.Item2 > 0 && kelpMeshes > 0 && floor.SeagrassCellCount == 0 && totals.Item4 == 0 && seagrassMeshes == 0,
+                "a cold map got no kelp beyond the edge, or the strips drew none, or it got seagrass");
         }
         finally
         {
@@ -765,7 +774,7 @@ public class HorizonBatch : Batch
     }
 
     private static readonly string[] FrameNames = { "SoftSurfFoam", "KelpSway" }; // not translated
-    private static readonly Type[] FrameLayers = { typeof(SectionLayer_SurfFoam), typeof(SectionLayer_KelpBrown), typeof(SectionLayer_KelpOlive) };
+    private static readonly Type[] FrameLayers = { typeof(SectionLayer_SurfFoam), typeof(SectionLayer_KelpBrown), typeof(SectionLayer_KelpOlive), typeof(SectionLayer_Seagrass) };
 
     private IEnumerable<Wait> FramesFreedCase(BatchContext ctx, Map map)
     {

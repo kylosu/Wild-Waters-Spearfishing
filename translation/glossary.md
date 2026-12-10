@@ -45,6 +45,7 @@ Use these terms in every translation. Add a row before using a new recurring ter
 | sea / lake / river | 海 / 湖 / 河 | море / озеро / река |
 | reef | 礁石 | риф |
 | kelp (brown / olive) | 海带（褐色 / 橄榄色） | ламинария (бурая / оливковая) |
+| seagrass (meadow) | 海草（海草床） | морская трава (луг морской травы) |
 | reef nursery | 珊瑚礁苗圃 | рифовый питомник |
 | reef starter | 礁石启动架 | рифовая закладка |
 | artificial reef | 人工礁 | искусственный риф |

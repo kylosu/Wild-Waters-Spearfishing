@@ -71,7 +71,7 @@ public class RestorationBatch : Batch
         IntVec3 reef = At(8, 5), kelp = At(8, 2);
         floor.SetMark(reef, FloorMark.Reef);
         floor.SetMark(kelp, FloorMark.KelpBrown);
-        FloorMark mapKelp = ArtificialReef.KelpMark(map);
+        FloorMark mapKelp = ArtificialReef.WeedMark(map);
         ctx.Setup($"Developer painted {sea.Count} cells of WaterOceanDeep in {area} from column {Land}, marked reef at {reef} and brown kelp at {kelp} " +
                   $"in the reef grid, a WaterDeep lake cell at {lake} and a WaterMovingChestDeep river cell at {river}");
 
@@ -162,7 +162,7 @@ public class RestorationBatch : Batch
             .Expect("growsFor", "15 days").Expect("noSwitchOnBuiltStarter", true).Expect("inspectNamesKindAndDays", true).Expect("stillThereOneTickBefore", true)
             .Expect("turnedIntoKindAndGrown", true)
             .Observe("growsFor", $"{starterComp.TicksToReef / (float)GenDate.TicksPerDay:0.#} days").Observe("noSwitchOnBuiltStarter", noSwitch)
-            .Observe("inspect", inspect).Observe("inspectNamesKindAndDays", inspect.Contains(ArtificialReef.KelpMark(map) == FloorMark.KelpBrown ? "brown kelp" : "olive kelp") && inspect.Contains("15"))
+            .Observe("inspect", inspect).Observe("inspectNamesKindAndDays", inspect.Contains(ArtificialReef.WeedMark(map) == FloorMark.KelpBrown ? "brown kelp" : "olive kelp") && inspect.Contains("15"))
             .Observe("stillThereOneTickBefore", beforeDue).Observe("turnedIntoKindAndGrown", turned).Observe("mark", floor.MarkAt(s)).Observe("grownCells", floor.GrownCellCount)
             .Check(fifteenDays && noSwitch && inspect.Contains("15") && beforeDue && turned,
                 "the reef starter had a kind switch once built, or did not turn its cell into its kind and grown floor after 15 days");

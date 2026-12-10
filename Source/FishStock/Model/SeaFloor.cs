@@ -4,12 +4,12 @@ using System.Collections.Generic;
 namespace Spearfishing;
 
 // What one write to the sea floor changed, for the owner to pass on to the fish stock, the nursery shade and the floor mesh.
-// WasShown is read before the write and IsShown after it, both counting terrain and urchins as Shows does.
+// WasWeight is read before the write and IsWeight after it, both counting terrain and urchins as ReefWeight does.
 public struct FloorChange
 {
     public bool Changed;
-    public bool WasShown;
-    public bool IsShown;
+    public float WasWeight;
+    public float IsWeight;
 
     // The write cleared a grown cell, so it left the grown floor.
     public bool LeftGrown;
@@ -29,7 +29,7 @@ public sealed class SeaFloor
 
     // Null while the map has neither reef nor kelp, so a reefless sea allocates and saves nothing.
     private byte[] bytes;
-    private int reefCount, kelpCount;
+    private int reefCount, kelpCount, seagrassCount;
 
     // Grown floor: the cells a starter or a frame turned into reef or kelp. Natural reef and kelp are never here. One set for
     // the map's life, filled in place on load, because the nursery holds a delegate to IsGrown.
@@ -46,6 +46,8 @@ public sealed class SeaFloor
 
     public int KelpCount => kelpCount;
 
+    public int SeagrassCount => seagrassCount;
+
     public int GrownCount => grown.Count;
 
     public IEnumerable<int> GrownCells => grown;
@@ -57,8 +59,17 @@ public sealed class SeaFloor
     public FloorMark MarkAt(int index) =>
         bytes == null || bytes[index] == 0 || !uncovered(index) ? FloorMark.Bare : (FloorMark)bytes[index];
 
-    // Reef or kelp that shows and that urchins have not grazed: what counts toward a body's reef share.
-    public bool Shows(int index) => MarkAt(index) != FloorMark.Bare && !urchins.IsGrazed(index);
+    // The floor that grows on a cell now: its mark, or Bare while urchins have grazed it (barren or recovering).
+    public FloorMark LiveMarkAt(int index) => urchins.IsGrazed(index) ? FloorMark.Bare : MarkAt(index);
+
+    // The catch factor a dive over the cell gets: a grazed cell is bare floor.
+    public float FloorFactor(int index) => FloorRules.FloorFactor(LiveMarkAt(index));
+
+    // Reef, kelp or seagrass that shows and that urchins have not grazed.
+    public bool Shows(int index) => MarkAt(index).IsHabitat() && !urchins.IsGrazed(index);
+
+    // What the cell counts toward its body's reef share (FloorRules.ReefWeight): 0 unless its floor shows.
+    public float ReefWeight(int index) => urchins.IsGrazed(index) ? 0f : FloorRules.ReefWeight(MarkAt(index));
 
     public bool IsGrown(int index) => grown.Contains(index);
 
@@ -72,9 +83,9 @@ public sealed class SeaFloor
         bytes ??= new byte[cellCount];
         Count(now, -1);
         Count(mark, 1);
-        bool wasShown = Shows(index);
+        float wasWeight = ReefWeight(index);
         bytes[index] = (byte)mark;
-        return new FloorChange { Changed = true, WasShown = wasShown, IsShown = Shows(index), LeftGrown = leftGrown };
+        return new FloorChange { Changed = true, WasWeight = wasWeight, IsWeight = ReefWeight(index), LeftGrown = leftGrown };
     }
 
     // Writes `kind` and adds the cell to the grown floor, even when it already held that mark: a nursery cell restored to the
@@ -87,14 +98,14 @@ public sealed class SeaFloor
         return change;
     }
 
-    // The grid to save: the live array, or null when it holds no reef or kelp, so a reefless sea saves nothing.
-    public byte[] Bytes() => reefCount + kelpCount > 0 ? bytes : null;
+    // The grid to save: the live array, or null when it holds no reef, kelp or seagrass, so a bare sea saves nothing.
+    public byte[] Bytes() => reefCount + kelpCount + seagrassCount > 0 ? bytes : null;
 
     // Takes a loaded grid and recounts it. A grid of the wrong length (a save from a map of another size) loads as none.
     public void LoadBytes(byte[] loaded)
     {
         bytes = loaded != null && loaded.Length == cellCount ? loaded : null;
-        reefCount = kelpCount = 0;
+        reefCount = kelpCount = seagrassCount = 0;
         if (bytes == null) return;
         foreach (byte b in bytes) Count((FloorMark)b, 1);
     }
@@ -110,5 +121,6 @@ public sealed class SeaFloor
     {
         if (mark == FloorMark.Reef) reefCount += by;
         else if (mark.IsKelp()) kelpCount += by;
+        else if (mark == FloorMark.Seagrass) seagrassCount += by;
     }
 }

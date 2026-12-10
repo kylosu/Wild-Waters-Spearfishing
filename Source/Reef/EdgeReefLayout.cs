@@ -22,13 +22,15 @@ public sealed class ReefTuning
     public float KelpNearThreshold, KelpFarThreshold;
     public int KelpMinShoreDistance, KelpFadeCells;
     public float KelpFadeRaise;
+    public int SeagrassMinShoreDistance, SeagrassFullTo, SeagrassMaxShoreDistance;
+    public float SeagrassNearThreshold, SeagrassFarThreshold, SeagrassFadeRaise;
 }
 
-// Reef and kelp beyond the map edge (horizon-edge ticket 02, spec "Reef and kelp beyond the edge", ADRs 0021 and 0024), laid out by
+// Reef, kelp and seagrass beyond the map edge (horizon-edge ticket 02, spec "Reef and kelp beyond the edge", ADRs 0021 and 0024), laid out by
 // GenStep_Reef's own rules over the map and the ring around it, [-ring, size + ring) on both axes: distance to land counted in
 // steps across ocean, reef where the reef noise passes a threshold rising from near to far, kelp from the kelp noise on the
-// cells that aren't reef, out of the shallows. GenStep_Reef's noise seed isn't saved, so the noises here are new ones; just
-// past the edge, in the carry-over band, a cell copies the nearest edge cell's reef or kelp first, so a patch crossing the
+// cells that aren't reef, out of the shallows, and seagrass (warm tiles) from its own noise on what is left, in its band. GenStep_Reef's noise seed isn't saved, so the noises here are new ones; just
+// past the edge, in the carry-over band, a cell copies the nearest edge cell's reef, kelp or seagrass first, so a patch crossing the
 // edge carries on. Only cells beyond the edge get marks; a map whose reef grid holds none gets none beyond it either.
 // Terrain and distances are found when the layout is made; a mark is worked out the first time it is asked for and kept, so
 // the noise only runs where something is drawn. Plain C# with no RimWorld references, so the unit tests compile it in.
@@ -43,14 +45,17 @@ public sealed class EdgeReefLayout
     private readonly Func<int, int, FloorMark> mapMark;
     private readonly ReefTuning tuning;
     private readonly FloorMark kelp;
-    private readonly Func<int, int, double> reefNoise, kelpNoise;
-    private readonly bool any;
+    private readonly Func<int, int, double> reefNoise, kelpNoise, seagrassNoise;
+    private readonly bool any, seagrass;
 
     // mapMark is the map's generated mark at an edge cell (only asked for map cells); kelp is the kelp look for the tile's
-    // temperature, Bare for none.
+    // temperature, Bare for none; seagrass is whether the tile is warm enough for it, with its own noise.
     public EdgeReefLayout(int width, int height, int ring, int band, Func<int, int, EdgeTerrain> terrainAt, Func<int, int, FloorMark> mapMark,
-        ReefTuning tuning, FloorMark kelp, Func<int, int, double> reefNoise, Func<int, int, double> kelpNoise, bool mapHasMarks)
+        ReefTuning tuning, FloorMark kelp, Func<int, int, double> reefNoise, Func<int, int, double> kelpNoise, bool mapHasMarks,
+        bool seagrass = false, Func<int, int, double> seagrassNoise = null)
     {
+        this.seagrass = seagrass;
+        this.seagrassNoise = seagrassNoise;
         this.width = width;
         this.height = height;
         this.ring = ring;
@@ -111,7 +116,7 @@ public sealed class EdgeReefLayout
         if (Math.Max(Math.Abs(x - ex), Math.Abs(z - ez)) <= band)
         {
             var edge = mapMark(ex, ez);
-            if (edge == FloorMark.Reef || edge.IsKelp()) return edge;
+            if (edge.IsHabitat()) return edge;
         }
         int dist = distance[i];
         if (dist < tuning.MinShoreDistance) return FloorMark.Bare;
@@ -119,7 +124,17 @@ public sealed class EdgeReefLayout
         float along = (dist - tuning.MinShoreDistance) / span;
         if (reefNoise(x, z) > Lerp(tuning.NearThreshold, tuning.FarThreshold, along)) return FloorMark.Reef;
         if (kelp != FloorMark.Bare && dist >= tuning.KelpMinShoreDistance && kelpNoise(x, z) > KelpThreshold(dist, along)) return kelp;
+        if (seagrass && dist <= tuning.SeagrassMaxShoreDistance && dist >= tuning.SeagrassMinShoreDistance && seagrassNoise(x, z) > SeagrassThreshold(dist))
+            return FloorMark.Seagrass;
         return FloorMark.Bare;
+    }
+
+    // GenStep_Reef.SeagrassThreshold, in plain C#.
+    private float SeagrassThreshold(int dist)
+    {
+        float along = Clamp01((dist - tuning.SeagrassMinShoreDistance) / (float)Math.Max(1, tuning.SeagrassFullTo - tuning.SeagrassMinShoreDistance));
+        float fade = Clamp01((dist - tuning.SeagrassFullTo) / (float)Math.Max(1, tuning.SeagrassMaxShoreDistance - tuning.SeagrassFullTo));
+        return Lerp(tuning.SeagrassNearThreshold, tuning.SeagrassFarThreshold, along) + tuning.SeagrassFadeRaise * fade;
     }
 
     private float KelpThreshold(int dist, float along)

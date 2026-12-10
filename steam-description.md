@@ -2,7 +2,7 @@
 
 Your colonists swim out with spears, bring fish home from the sea, lakes and rivers, and snorkel near shore to relax.
 
-[b]Mod version:[/b] 0.4.0
+[b]Mod version:[/b] 0.5.0
 [b]Game versions:[/b] RimWorld 1.6 and 1.7
 [b]Languages:[/b] English, Русский (Russian), 简体中文 (Simplified Chinese)
 
@@ -12,6 +12,7 @@ Divers change into dive gear when they set out and back once ashore, so leave th
 
 [h2]Fish stock and the sea floor[/h2]
 [img]https://raw.githubusercontent.com/kylosu/Wild-Waters-Spearfishing/main/docs/images/workshop/spearfishing-features.png[/img]
+Cold and mild coasts grow kelp; warm coasts grow seagrass meadows in the shallows. Fish gather over reef, kelp and seagrass.
 
 [h2]Requirements and water mods[/h2]
 [img]https://raw.githubusercontent.com/kylosu/Wild-Waters-Spearfishing/main/docs/images/workshop/spearfishing-water-mods.gif[/img]

@@ -60,10 +60,11 @@ public partial class MapComponent_FishStock
         int placed = 0;
         foreach ((IntVec3 cell, FloorMark kind) in due)
         {
-            if (!GenConstruct.CanPlaceBlueprintAt(ArtificialReef.Def, cell, Rot4.North, map).Accepted) continue;
-            Blueprint blueprint = GenConstruct.PlaceBlueprintForBuild(ArtificialReef.Def, cell, map, Rot4.North, Faction.OfPlayer, null);
+            if (!GenConstruct.CanPlaceBlueprintAt(ArtificialReef.FrameDefFor(kind), cell, Rot4.North, map).Accepted) continue;
+            Blueprint blueprint = GenConstruct.PlaceBlueprintForBuild(ArtificialReef.FrameDefFor(kind), cell, map, Rot4.North, Faction.OfPlayer, null);
             if (blueprint == null) continue;
-            // The place worker planned reef as it was placed; the neighbour's kind replaces it.
+            // The place worker planned reef as it was placed; the neighbour's kind replaces it. A seagrass neighbour gets the cheaper
+            // seagrass frame.
             PlanKind(cell, kind);
             nurseryBlueprints[map.cellIndices.CellToIndex(cell)] = blueprint.thingIDNumber;
             placed++;
@@ -79,7 +80,7 @@ public partial class MapComponent_FishStock
         foreach (IntVec3 offset in GenAdj.CardinalDirections)
         {
             IntVec3 n = cell + offset;
-            if (n.InBounds(map) && IsGrown(n) && LiveMarkAt(n) is var mark && mark != FloorMark.Bare) return mark.IsKelp() ? mark : FloorMark.Reef;
+            if (n.InBounds(map) && IsGrown(n) && LiveMarkAt(n) is var mark && mark != FloorMark.Bare) return IsPlannable(mark) ? mark : FloorMark.Reef;
         }
         return null;
     }

@@ -152,6 +152,18 @@ public class SaveRemovalBatch : Batch, INeedsWaves
         // Forbidden, so the diver in this case doesn't build the full frame before the save (ticket 13).
         reefFrame.SetForbidden(true, warnOnFail: false);
         ctx.Setup($"Developer spawned an artificial reef frame at {reefFrameCell} holding 20 steel, forbidden");
+        // Seagrass ticket 04: a seagrass frame holding its halved 10 steel, planned as seagrass.
+        IntVec3 seagrassFrameCell = new(reefFrom - 5, 0, area.minZ + 9);
+        var seagrassFrame = (Frame)ThingMaker.MakeThing(ArtificialReef.SeagrassDef.frameDef);
+        seagrassFrame.SetFactionDirect(Faction.OfPlayer);
+        GenSpawn.Spawn(seagrassFrame, seagrassFrameCell, map);
+        var seagrassSteel = ThingMaker.MakeThing(ThingDefOf.Steel);
+        seagrassSteel.stackCount = 10;
+        seagrassFrame.resourceContainer.TryAdd(seagrassSteel);
+        seagrassFrame.SetForbidden(true, warnOnFail: false);
+        reefGrid.PlanKind(seagrassFrameCell, FloorMark.Seagrass);
+        ctx.Setup($"Developer spawned an artificial seagrass frame at {seagrassFrameCell} holding 10 steel, forbidden, planned as seagrass");
+        ctx.Remember("seagrassFrameCell", map.cellIndices.CellToIndex(seagrassFrameCell).ToString(CultureInfo.InvariantCulture));
         ctx.Remember("artificialFrameCell", map.cellIndices.CellToIndex(reefFrameCell).ToString(CultureInfo.InvariantCulture));
         ctx.Setup($"Developer grew the artificial reef at {builtReef} to {artificial.TicksGrown} ticks and placed an artificial reef blueprint at {reefBlueprint}");
         ctx.Remember("artificialReefCell", map.cellIndices.CellToIndex(builtReef).ToString(CultureInfo.InvariantCulture));
@@ -307,6 +319,8 @@ public class SaveRemovalBatch : Batch, INeedsWaves
         string urchinBarren = string.Join(";", urchinFloor.BarrenCells.Select(c => map.cellIndices.CellToIndex(c)).OrderBy(i => i));
         bool urchinsKept = urchinBarren.Length > 0 && urchinBarren == ctx.Recall("urchinBarren") && ThreatEvents.Of(map).IsActive(ThreatKind.Urchins);
         bool frameKept = Cell("artificialFrameCell").GetThingList(map).OfType<Frame>().Any(f => f.def.entityDefToBuild == ArtificialReef.Def && f.resourceContainer.TotalStackCountOfDef(ThingDefOf.Steel) == 20);
+        bool seagrassFrameKept = Cell("seagrassFrameCell").GetThingList(map).OfType<Frame>().Any(f => f.def.entityDefToBuild == ArtificialReef.SeagrassDef && f.resourceContainer.TotalStackCountOfDef(ThingDefOf.Steel) == 10) &&
+                                 planFloor.PlannedKind(Cell("seagrassFrameCell")) == FloorMark.Seagrass;
 
         // The runner moved its save into this run's folder; it is the newest file of this batch there.
         string evidence = Path.Combine(GenFilePaths.SaveDataFolderPath, Harness.Settings.EvidenceFolder);
@@ -377,6 +391,7 @@ public class SaveRemovalBatch : Batch, INeedsWaves
             .Expect("artificialReefKindAndSeedAfterLoad", true).Observe("artificialReefKindAndSeedAfterLoad", planKept)
             .Expect("artificialReefBlueprintAfterLoad", true).Observe("artificialReefBlueprintAfterLoad", blueprintKept)
             .Expect("artificialReefFrameAfterLoad", "holding 20 steel").Observe("artificialReefFrameAfterLoad", frameKept)
+            .Expect("seagrassFrameAfterLoad", "holding 10 steel, planned seagrass").Observe("seagrassFrameAfterLoad", seagrassFrameKept)
             .Expect("hatcheryAfterLoad", "batch 40%, feed kept, water kept").Observe("hatcheryAfterLoad", hatcheryKept)
             .Observe("hatcheryProgress", hatcheryComp?.Progress ?? -1f).Observe("hatcheryFeed", hatcheryFeed).Observe("hatcheryWater", hatcheryComp?.TargetCell.ToString() ?? "none")
             .Expect("fryPailAfterLoad", "full, bound for the same water").Observe("fryPailAfterLoad", pailKept).Observe("fryPailFish", pail?.Fish ?? -1)
@@ -394,7 +409,7 @@ public class SaveRemovalBatch : Batch, INeedsWaves
         scope.Check(save != null && error == null && zoneManagerModZones == 0 && curJobModDefs == 0 && diver?.CurJobDef?.defName == "Spearfishing_Spearfish" && classes.Count > 0 && defs.Count > 0 && zone != null &&
                     zone.Cells.Count.ToString(CultureInfo.InvariantCulture) == ctx.Recall("zoneCells") &&
                     reef.ToString(CultureInfo.InvariantCulture) == ctx.Recall("reef") && stockKept && stringerBefore >= 1 &&
-                    driver != null && driver.FishOnStringer == stringerBefore && worn == 4 && carried == 3 && restoredKept && markKept && oldMarks == 0 && artificialKept && planKept && blueprintKept && frameKept && hatcheryKept && pailKept && predatorsKept && urchinsKept,
+                    driver != null && driver.FishOnStringer == stringerBefore && worn == 4 && carried == 3 && restoredKept && markKept && oldMarks == 0 && artificialKept && planKept && blueprintKept && frameKept && seagrassFrameKept && hatcheryKept && pailKept && predatorsKept && urchinsKept,
             "the save did not keep the mod's state through a reload with the mod, or could not be read");
 
         // Spearfishing zones load from MapComponent_FishStock, not the zone manager (ADR 0009): both kinds of zone come back

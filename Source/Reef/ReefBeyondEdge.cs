@@ -5,7 +5,7 @@ using Verse.Noise;
 
 namespace Spearfishing;
 
-// Reef and kelp beyond the map edge while Endless Horizon draws it (horizon-edge ticket 02, ADRs 0021 and 0024): EdgeReefLayout fed from
+// Reef, kelp and seagrass beyond the map edge while Endless Horizon draws it (horizon-edge ticket 02, ADRs 0021 and 0024): EdgeReefLayout fed from
 // the map. Terrain comes from HorizonBridge (the map's own inside it, Endless Horizon's beyond), the tuning from GenStep_Reef,
 // the kelp look from the tile's temperature as on the map, and the carry-over from the reef grid's generated marks, so barrens
 // and restored floor don't carry over. The two noises are seeded from the map's tile and a fixed seed part, never from Rand,
@@ -24,7 +24,7 @@ public static class ReefBeyondEdge
     // Rows of terrain read per slice of the build step.
     private const int RowsPerSlice = 32;
 
-    internal static readonly System.Type[] FloorLayers = { typeof(SectionLayer_Reef), typeof(SectionLayer_KelpBrown), typeof(SectionLayer_KelpOlive) };
+    internal static readonly System.Type[] FloorLayers = { typeof(SectionLayer_Reef), typeof(SectionLayer_KelpBrown), typeof(SectionLayer_KelpOlive), typeof(SectionLayer_Seagrass) };
 
     // Rebuilds the map's border sections when the edge changes. Harmless without Endless Horizon: it is never raised.
     internal static void Initialize()
@@ -77,12 +77,12 @@ public static class ReefBeyondEdge
         return Make(map, ring, terrain, temperature);
     }
 
-    // The empty terrain grid over the map and the ring, or null when the map's reef grid holds no reef or kelp (nothing to carry
+    // The empty terrain grid over the map and the ring, or null when the map's reef grid holds no reef, kelp or seagrass (nothing to carry
     // beyond the edge, so no terrain is read).
     private static TerrainDef[] TerrainBuffer(Map map, int ring)
     {
         var floor = MapComponent_FishStock.Of(map);
-        return floor != null && floor.ReefCellCount + floor.KelpCellCount > 0 ? new TerrainDef[(map.Size.x + 2 * ring) * (map.Size.z + 2 * ring)] : null;
+        return floor != null && floor.ReefCellCount + floor.KelpCellCount + floor.SeagrassCellCount > 0 ? new TerrainDef[(map.Size.x + 2 * ring) * (map.Size.z + 2 * ring)] : null;
     }
 
     // Rows fromZ to toZ of the grid over the map and the ring into `into` (row order, from -ring).
@@ -107,15 +107,20 @@ public static class ReefBeyondEdge
             NearThreshold = gen.nearThreshold, FarThreshold = gen.farThreshold,
             KelpNearThreshold = gen.kelpNearThreshold, KelpFarThreshold = gen.kelpFarThreshold,
             KelpMinShoreDistance = gen.kelpMinShoreDistance, KelpFadeCells = gen.kelpFadeCells, KelpFadeRaise = gen.kelpFadeRaise,
+            SeagrassMinShoreDistance = gen.seagrassMinShoreDistance, SeagrassFullTo = gen.seagrassFullTo, SeagrassMaxShoreDistance = gen.seagrassMaxShoreDistance,
+            SeagrassNearThreshold = gen.seagrassNearThreshold, SeagrassFarThreshold = gen.seagrassFarThreshold, SeagrassFadeRaise = gen.seagrassFadeRaise,
         };
         int seed = Gen.HashCombineInt(map.Tile.tileId, SeedPart);
         var reefNoise = new Perlin(gen.noiseFrequency, 2.0, 0.5, 3, seed, QualityMode.Medium);
         var kelpNoise = new Perlin(gen.noiseFrequency, 2.0, 0.5, 3, Gen.HashCombineInt(seed, 1), QualityMode.Medium);
-        FloorMark kelp = gen.KelpFor(temperature ?? Find.WorldGrid[map.Tile].temperature);
+        float tileTemperature = temperature ?? Find.WorldGrid[map.Tile].temperature;
+        FloorMark kelp = gen.KelpFor(tileTemperature);
+        var seagrassNoise = new Perlin(gen.seagrassNoiseFrequency, 2.0, 0.5, 3, Gen.HashCombineInt(seed, 2), QualityMode.Medium);
         int width = map.Size.x + 2 * ring;
         return new EdgeReefLayout(map.Size.x, map.Size.z, ring, CarryOverBand,
             (x, z) => Kind(terrain[(z + ring) * width + x + ring]), (x, z) => floor.GeneratedMarkAt(new IntVec3(x, 0, z)),
-            tuning, kelp, (x, z) => reefNoise.GetValue(x, 0.0, z), (x, z) => kelpNoise.GetValue(x, 0.0, z), terrain != null);
+            tuning, kelp, (x, z) => reefNoise.GetValue(x, 0.0, z), (x, z) => kelpNoise.GetValue(x, 0.0, z), terrain != null,
+            gen.SeagrassFor(tileTemperature), (x, z) => seagrassNoise.GetValue(x, 0.0, z));
     }
 
     private static EdgeTerrain Kind(TerrainDef def) =>

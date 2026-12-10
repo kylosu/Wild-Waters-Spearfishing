@@ -15,7 +15,7 @@
 	<Spearfishing_ZoneFishStock>Рыбный запас: {0} ({1} из {2} рыб)</Spearfishing_ZoneFishStock>
 	<Spearfishing_ZoneFishRegrowth>Восстановление: {0} рыб в день</Spearfishing_ZoneFishRegrowth>
 	<Spearfishing_ZoneFishRegrowthTip>Рыба восстанавливается быстрее всего, когда водоём заполнен примерно наполовину, и медленно, когда он почти пуст или почти полон.</Spearfishing_ZoneFishRegrowthTip>
-	<Spearfishing_ZoneFishRegrowthReefTip>Базовое восстановление: {0} в день. Риф и ламинария покрывают {1} этого водоёма и добавляют {1}.</Spearfishing_ZoneFishRegrowthReefTip>
+	<Spearfishing_ZoneFishRegrowthReefTip>Базовое восстановление: {0} в день. Риф, ламинария и морская трава: {1} этого водоёма, добавляют {1}. Морская трава считается за половину.</Spearfishing_ZoneFishRegrowthReefTip>
 	<Spearfishing_ZoneNotWorthADive>Рыбы осталось слишком мало, чтобы нырять стоило.</Spearfishing_ZoneNotWorthADive>
 	<Spearfishing_ZoneFishDownLimit>Предел вылова: {0}</Spearfishing_ZoneFishDownLimit>
 	<Spearfishing_ZoneBelowFishDownLimit>Ниже предела вылова этой зоны. Ныряльщики ждут, пока рыба вернётся.</Spearfishing_ZoneBelowFishDownLimit>
@@ -30,7 +30,7 @@
 	<Spearfishing_DesignatorReefNurseryClearDesc>Убрать клетки из рифового питомника. Чертежи, размещённые там питомником, отменяются. Каркасы, которые уже строятся, закладки и дно, уже ставшее рифом или ламинарией, остаются.</Spearfishing_DesignatorReefNurseryClearDesc>
 	<Spearfishing_ReefNurseryReadout>Рифовый питомник: выросло {0}, ожидает {1}</Spearfishing_ReefNurseryReadout>
 	<Spearfishing_RestoreRefused_NotSea>Восстановить можно только морское дно, но не сушу, озёра или реки.</Spearfishing_RestoreRefused_NotSea>
-	<Spearfishing_RestoreRefused_NotBare>Это морское дно уже стало рифом или ламинарией.</Spearfishing_RestoreRefused_NotBare>
+	<Spearfishing_RestoreRefused_NotBare>Это морское дно уже стало рифом, ламинарией или морской травой.</Spearfishing_RestoreRefused_NotBare>
 	<Spearfishing_RestoreRefused_Recovering>Это дно уже зарастает после истребления морских ежей.</Spearfishing_RestoreRefused_Recovering>
 	<Spearfishing_SettingShallowWaterMode>Без Waves ловить рыбу можно только на мелководье. RimWorld: Waves добавляет глубокую воду.</Spearfishing_SettingShallowWaterMode>
 	<Spearfishing_SettingShallowWaterModeWavesLoaded>Ловить рыбу можно только на мелководье, пока плавание в Waves выключено или недоступно.</Spearfishing_SettingShallowWaterModeWavesLoaded>
@@ -51,7 +51,7 @@
 	<Spearfishing_SettingFishStockManagement>Управление рыбным запасом</Spearfishing_SettingFishStockManagement>
 	<Spearfishing_SettingFishStockManagementDesc>Рыба восстанавливается быстрее всего, когда водоём заполнен примерно наполовину, и медленно, когда он почти пуст, а каждая зона подводной охоты показывает, сколько рыб в день восстанавливает её вода. У каждой зоны есть предел вылова, по умолчанию половина, и её ныряльщики останавливаются, когда воды становится меньше этого предела. Выключите ради простой версии: вода восстанавливает одно и то же число рыб в день до полного заполнения, а ныряльщики останавливаются, когда остаётся меньше четверти. Выключение также убирает рифовую закладку, искусственный риф и рыбопитомник, отменяет незавершённые и возвращает их материалы, а также очищает рифовый питомник. Построенные рифы и рыбопитомники перестают работать, пока вы не включите опцию снова, а дно, уже ставшее рифом, остаётся. Выключение также прекращает события с морскими ежами и инвазивными хищниками и завершает идущие. Рыба каждого водоёма при переключении сохраняется.</Spearfishing_SettingFishStockManagementDesc>
 	<Spearfishing_SettingUrchinEvents>События с морскими ежами</Spearfishing_SettingUrchinEvents>
-	<Spearfishing_SettingUrchinEventsDesc>Время от времени морские ежи объедают участок рифа и ламинарии в море до голого камня. Голый участок больше не ускоряет восстановление и разрастается, пока ныряльщики не истребят ежей. Выключение немедленно завершает любое нашествие морских ежей. Требует управления рыбным запасом.</Spearfishing_SettingUrchinEventsDesc>
+	<Spearfishing_SettingUrchinEventsDesc>Время от времени морские ежи объедают участок рифа, ламинарии и морской травы в море до голого камня. Голый участок больше не ускоряет восстановление и разрастается, пока ныряльщики не истребят ежей. Выключение немедленно завершает любое нашествие морских ежей. Требует управления рыбным запасом.</Spearfishing_SettingUrchinEventsDesc>
 	<Spearfishing_SettingInvasivePredatorEvents>События с инвазивными хищниками</Spearfishing_SettingInvasivePredatorEvents>
 	<Spearfishing_SettingInvasivePredatorEventsDesc>Время от времени инвазивные хищники, крылатки в море или змееголовы в озёрах и реках, появляются в водоёме и по мере роста численности замедляют его восстановление. Подводная охота там истребляет их. Выключение немедленно завершает любое вторжение. Требует управления рыбным запасом.</Spearfishing_SettingInvasivePredatorEventsDesc>
 	<Spearfishing_PredatorLionfish>крылатки</Spearfishing_PredatorLionfish>
@@ -61,7 +61,7 @@
 	<Spearfishing_PredatorsCulledLabel>Инвазивные {PREDATOR} истреблены</Spearfishing_PredatorsCulledLabel>
 	<Spearfishing_PredatorsCulled>Ваши ныряльщики истребили последних инвазивных {PREDATOR} в водоёме {WATER}. Его рыба снова восстанавливается в полную силу.</Spearfishing_PredatorsCulled>
 	<Spearfishing_UrchinsCulledLabel>Морские ежи истреблены</Spearfishing_UrchinsCulledLabel>
-	<Spearfishing_UrchinsCulled>Ваши ныряльщики истребили последних морских ежей в море. Истреблённый риф и ламинария отрастут за ближайшие дни.</Spearfishing_UrchinsCulled>
+	<Spearfishing_UrchinsCulled>Ваши ныряльщики истребили последних морских ежей в море. Истреблённые риф, ламинария и морская трава отрастут за ближайшие дни.</Spearfishing_UrchinsCulled>
 	<Spearfishing_SettingSharkChance>Шанс акулы за вылазку: {0}</Spearfishing_SettingSharkChance>
 	<Spearfishing_SettingSharkChanceDesc>Шанс, что акула найдёт ныряльщика на подводной охоте в глубоком океане; бросается один раз за вылазку. Она кусает один раз, ранит ныряльщика и отнимает его улов, после чего ныряльщик отправляется домой; ныряльщик с подводным ружьём может сначала отогнать её, и чем лучше навык стрельбы, тем выше шансы. Никогда в мелком океане, озёрах и реках и никогда при сноркелинге. Поставьте 0, чтобы акул не было.</Spearfishing_SettingSharkChanceDesc>
 	<Spearfishing_SettingShowReefNursery>Показывать рифовый питомник</Spearfishing_SettingShowReefNursery>
@@ -96,16 +96,17 @@
 	<Spearfishing_FloatingHome>{PAWN_labelShort} выбился(ась) из сил, но буй удерживает на плаву и позволяет медленно доплыть до дома.</Spearfishing_FloatingHome>
 	<Spearfishing_ArtificialReefRefused_NotSea>Искусственные рифы строятся только на морском дне, не на суше, озёрах или реках.</Spearfishing_ArtificialReefRefused_NotSea>
 	<Spearfishing_ReefStarterRefused_NotNursery>Рифовую закладку можно ставить только внутри рифового питомника.</Spearfishing_ReefStarterRefused_NotNursery>
-	<Spearfishing_ArtificialReefRefused_NotBare>Это морское дно уже стало рифом или ламинарией.</Spearfishing_ArtificialReefRefused_NotBare>
+	<Spearfishing_ArtificialReefRefused_NotBare>Это морское дно уже стало рифом, ламинарией или морской травой.</Spearfishing_ArtificialReefRefused_NotBare>
 	<Spearfishing_BuildingReefFrame>строит рифовый каркас</Spearfishing_BuildingReefFrame>
 	<Spearfishing_ArtificialReefGrowing>Превращается в: {0}: {1} (осталось дней: {2})</Spearfishing_ArtificialReefGrowing>
 	<Spearfishing_ArtificialReefPaused>Превращается в: {0}: приостановлено, пока управление рыбным запасом выключено</Spearfishing_ArtificialReefPaused>
 	<Spearfishing_FrameKindReef>риф</Spearfishing_FrameKindReef>
 	<Spearfishing_FrameKindKelpBrown>бурая ламинария</Spearfishing_FrameKindKelpBrown>
 	<Spearfishing_FrameKindKelpOlive>оливковая ламинария</Spearfishing_FrameKindKelpOlive>
+	<Spearfishing_FrameKindSeagrass>морская трава</Spearfishing_FrameKindSeagrass>
 	<Spearfishing_FrameGrowsInto>Превращается в: {0}</Spearfishing_FrameGrowsInto>
 	<Spearfishing_FrameSwitchTo>Вырастить: {0}</Spearfishing_FrameSwitchTo>
-	<Spearfishing_FrameSwitchToDesc>Изменить, во что превратится эта закладка. Меняются все выбранные закладки сразу. Ламинария принимает цвет этой карты. Построенную закладку переключить нельзя.</Spearfishing_FrameSwitchToDesc>
+	<Spearfishing_FrameSwitchToDesc>Изменить, во что превратится эта закладка. Меняются все выбранные закладки сразу. Ламинария принимает цвет этой карты, а морская трава растёт у тёплых берегов. Построенную закладку переключить нельзя.</Spearfishing_FrameSwitchToDesc>
 	<Spearfishing_OrderNoSpear>нет гарпуна или подводного ружья</Spearfishing_OrderNoSpear>
 	<Spearfishing_OrderTooTired>слишком устал, чтобы плыть</Spearfishing_OrderTooTired>
 	<Spearfishing_OrderTooCold>вода слишком холодная</Spearfishing_OrderTooCold>

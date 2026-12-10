@@ -28,6 +28,7 @@ public partial class ThreatsBatch
     private const string UrchinReloadCase = "spearfishing.threats-urchin-reload-keeps-barren";
     private const string UrchinOffCase = "spearfishing.threats-urchin-switch-off-clears-barren";
     private const string UrchinClearedCase = "spearfishing.threats-urchin-culled-out-ends-outbreak";
+    private const string UrchinSeagrassCase = "spearfishing.threats-urchin-grazes-seagrass-and-restores";
 
     private static readonly PlannedCase[] UrchinPlan =
     {
@@ -37,9 +38,10 @@ public partial class ThreatsBatch
         new(UrchinReloadCase, Levels.Mechanical),
         new(UrchinOffCase, Levels.Mechanical),
         new(UrchinClearedCase, Levels.Mechanical),
+        new(UrchinSeagrassCase, Levels.Mechanical),
     };
 
-    private static readonly string[] AfterUrchinSegment = { UrchinShareCase, UrchinSpreadCase, UrchinCullCase, UrchinReloadCase, UrchinOffCase, UrchinClearedCase };
+    private static readonly string[] AfterUrchinSegment = { UrchinShareCase, UrchinSpreadCase, UrchinCullCase, UrchinReloadCase, UrchinOffCase, UrchinClearedCase, UrchinSeagrassCase };
 
     private static System.Reflection.FieldInfo TestTemperature => AccessTools.Field("RimWorldWaves.Swimming:TestTemperature"); // not translated
 
@@ -94,16 +96,16 @@ public partial class ThreatsBatch
         yield return Wait.Ticks(1);
 
         // The outbreak: the reef share and regrowth fall by the barren cells, which lose the catch bonus and keep their marks.
-        int reefCountBefore = floor.Stock.ReefCellCount(body);
+        float reefCountBefore = floor.Stock.ReefCellCount(body);
         float shareBefore = floor.Stock.ReefShare(body), regrowBefore = floor.Stock.RegrowthPerDay(body, FishStockManagement.Rule);
         bool fired = UrchinDef.Worker.TryExecute(Forced(UrchinDef, map));
         var outbreak = registry.Get(ThreatKind.Urchins);
         var barren = floor.BarrenCells.ToList();
-        int reefCountAfter = floor.Stock.ReefCellCount(body);
+        float reefCountAfter = floor.Stock.ReefCellCount(body);
         float shareAfter = floor.Stock.ReefShare(body), regrowAfter = floor.Stock.RegrowthPerDay(body, FishStockManagement.Rule);
         var factors = barren.Select(floor.FloorFactorAt).Distinct().ToList();
         int unmarked = barren.Count(c => floor.MarkAt(c) == FloorMark.Bare);
-        float healthyFactor = floor.FloorFactorAt(sea.First(c => floor.IsReefOrKelp(c)));
+        float healthyFactor = floor.FloorFactorAt(sea.First(c => floor.IsHabitat(c)));
         bool connected = Connected(barren);
         ctx.Begin(UrchinShareCase)
             .Expect("fired", true).Expect("barrenCells", $"{UrchinBarren.MinPatch}-{UrchinBarren.MaxPatch}").Expect("barrenConnected", true)
@@ -171,9 +173,9 @@ public partial class ThreatsBatch
         if (culled.IsValid && hoursToRecover > 0)
         {
             for (int h = 0; h < hoursToRecover - 1; h++) floor.AdvanceUrchins(1);
-            recoveringBefore = $"recovering {floor.IsRecovering(culled)}, counts {floor.IsReefOrKelp(culled)}, live {floor.LiveMarkAt(culled)}";
+            recoveringBefore = $"recovering {floor.IsRecovering(culled)}, counts {floor.IsHabitat(culled)}, live {floor.LiveMarkAt(culled)}";
             floor.AdvanceUrchins(1);
-            recoveredAfter = $"recovering {floor.IsRecovering(culled)}, counts {floor.IsReefOrKelp(culled)}, live {floor.LiveMarkAt(culled)}";
+            recoveredAfter = $"recovering {floor.IsRecovering(culled)}, counts {floor.IsHabitat(culled)}, live {floor.LiveMarkAt(culled)}";
         }
         ctx.Begin(UrchinCullCase).Subject(diver)
             .Expect("offeredBarrenCell", true).Expect("sawCullJob", true).Expect("meleeXpGained", "> 0").Expect("barrenCellsCulled", ">= 1")
@@ -228,7 +230,7 @@ public partial class ThreatsBatch
         int hoursNow = recovering.IsValid ? floor.HoursToRecover(recovering) : -1;
         int body = floor.BodyAt(FromIdx(map, ctx.Recall("urchinBody")));
         string reefCountSaved = ctx.Recall("urchinReefCount") ?? "not recorded";
-        int reefCountNow = floor.Stock.ReefCellCount(body);
+        float reefCountNow = floor.Stock.ReefCellCount(body);
         // An hourly tick may fall between remembering and saving, so a count may be one hour lower.
         bool hoursKept = hoursNow >= 0 && hoursSaved - hoursNow is 0 or 1;
         bool spreadKept = spreadSaved - floor.HoursToUrchinSpread is 0 or 1;
@@ -248,8 +250,8 @@ public partial class ThreatsBatch
         ThreatEvents.Set(ThreatKind.Urchins, false);
         int lettersOff = Find.LetterStack.LettersListForReading.Count - lettersBeforeOff;
         int barrenOff = floor.BarrenCellCount, recoveringOff = floor.RecoveringCellCount;
-        int reefCountOff = floor.Stock.ReefCellCount(body);
-        bool allBack = grazed.All(floor.IsReefOrKelp);
+        float reefCountOff = floor.Stock.ReefCellCount(body);
+        bool allBack = grazed.All(floor.IsHabitat);
         ThreatEvents.Set(ThreatKind.Urchins, true);
         ctx.Begin(UrchinOffCase)
             .Expect("barrenCells", 0).Expect("recoveringCells", 0).Expect("outbreakActive", false).Expect("grazedCellsBack", true)
@@ -296,10 +298,57 @@ public partial class ThreatsBatch
             .Check(fired && cells.Count > 0 && activeBeforeLast && !activeAfter && recoveringAfter == cells.Count &&
                    lettersEarlier == 0 && lettersLast == 1 && label == "Urchins culled" && positive && text.Contains("in the sea") && refusal == refusalExpected,
                 "culling the last barren cell did not end the outbreak with one letter, ending it cut the culled cells' recovery short, or the reef nursery's expand tool did not say a culled cell is growing back");
-        // Leave the map clean of grazing for any later batch, then the switches as they were.
+        // Leave the map clean of grazing for any later batch.
         floor.EndBarren(andRecovering: true);
+        UrchinsGrazeSeagrass(ctx);
+        // Then the switches as they were.
         ManagementGate.Set(bool.Parse(ctx.Recall("managementBefore") ?? "True"));
         ThreatEvents.Set(ThreatKind.Urchins, bool.Parse(ctx.Recall("urchinsBefore") ?? "True"));
         ThreatEvents.Set(ThreatKind.InvasivePredators, bool.Parse(ctx.Recall("predatorsBefore") ?? "True"));
+    }
+    // Seagrass ticket 03: on a warm map's seagrass meadow an outbreak grazes it like kelp. A grazed cell fishes as bare floor and
+    // leaves the reef share, its own barren layer draws it, and culling then waiting out the recovery gives both back.
+    private static void UrchinsGrazeSeagrass(BatchContext ctx)
+    {
+        var map = ctx.Map;
+        var floor = MapComponent_FishStock.Of(map);
+        var sea = map.AllCells.Where(c => floor.BodyAt(c) >= 0 && WavesBridge.IsSea(c.GetTerrain(map))).ToList();
+        var saved = sea.Select(c => (c, floor.MarkAt(c))).ToList();
+        foreach (var c in sea) floor.SetMark(c, FloorMark.Seagrass);
+        // Every body is seagrass now, so the outbreak can land in any: note each body's count first.
+        var countsBefore = sea.Select(floor.BodyAt).Distinct().ToDictionary(b => b, b => floor.Stock.ReefCellCount(b));
+        bool fired = UrchinDef.Worker.TryExecute(Forced(UrchinDef, map));
+        var barren = floor.BarrenCells.ToList();
+        int body = barren.Count > 0 ? floor.BodyAt(barren[0]) : floor.BodyAt(sea[0]);
+        float countBefore = countsBefore[body];
+        float factorBefore = floor.FloorFactorAt(sea.First(c => !floor.IsBarren(c)));
+        float countGrazed = floor.Stock.ReefCellCount(body);
+        var factors = barren.Select(floor.FloorFactorAt).Distinct().ToList();
+        bool allSeagrass = barren.All(c => floor.MarkAt(c) == FloorMark.Seagrass && !floor.IsHabitat(c));
+        bool layerArt = Verse.ContentFinder<UnityEngine.Texture2D>.Get("Spearfishing/Terrain/UrchinBarrenSeagrass", false) != null; // not translated
+        int grazed = barren.Count;
+        foreach (var c in barren) floor.CullUrchins(c);
+        float countCulled = floor.Stock.ReefCellCount(body);
+        float factorCulled = floor.FloorFactorAt(barren[0]);
+        for (int h = 0; h < UrchinBarren.RecoveryHours; h++) floor.AdvanceUrchins(1);
+        float countBack = floor.Stock.ReefCellCount(body);
+        float factorBack = floor.FloorFactorAt(barren[0]);
+        ctx.Begin(UrchinSeagrassCase)
+            .Expect("fired", true).Expect("grazedCells", $"{UrchinBarren.MinPatch}-{UrchinBarren.MaxPatch}, all seagrass")
+            .Expect("grazedFactor", FloorRules.BareFloorFactor.ToString(CultureInfo.InvariantCulture))
+            .Expect("shareDrop", $"{grazed * FloorRules.SeagrassReefWeight} (half a cell each)").Expect("barrenLayerTexture", true)
+            .Expect("afterCull", "still bare, still out of the share").Expect("afterRecovery", $"{FloorRules.SeagrassFloorFactor} and the weight back")
+            .Observe("fired", fired).Observe("grazedCells", grazed).Observe("allSeagrass", allSeagrass)
+            .Observe("grazedFactor", string.Join(", ", factors.Select(f => f.ToString(CultureInfo.InvariantCulture)))).Observe("healthyFactor", factorBefore)
+            .Observe("shareDrop", countBefore - countGrazed).Observe("barrenLayerTexture", layerArt)
+            .Observe("afterCull", $"factor {factorCulled}, count {countCulled}").Observe("afterRecovery", $"factor {factorBack}, count {countBack}")
+            .Check(fired && grazed is >= UrchinBarren.MinPatch and <= UrchinBarren.MaxPatch && allSeagrass && factors.Count == 1 &&
+                   Kit.Near(factors[0], FloorRules.BareFloorFactor, 0.0001f) && Kit.Near(factorBefore, FloorRules.SeagrassFloorFactor, 0.0001f) &&
+                   Kit.Near(countBefore - countGrazed, grazed * FloorRules.SeagrassReefWeight, 0.001f) && layerArt &&
+                   Kit.Near(factorCulled, FloorRules.BareFloorFactor, 0.0001f) && Kit.Near(countCulled, countGrazed, 0.001f) &&
+                   Kit.Near(factorBack, FloorRules.SeagrassFloorFactor, 0.0001f) && Kit.Near(countBack, countBefore, 0.001f),
+                "urchins did not graze seagrass as bare floor out of the reef share, or culling and recovery did not give the floor factor and weight back");
+        floor.EndBarren(andRecovering: true);
+        foreach (var (c, mark) in saved) floor.SetMark(c, mark);
     }
 }

@@ -36,7 +36,7 @@ public partial class MapComponent_FishStock : MapComponent
     // Threat events (threat events ticket 01): the outbreaks active on this map, saved with the fish stock.
     public Outbreaks Outbreaks { get; }
 
-    public FishStockModel Stock => stock ??= new FishStockModel(map.Size.x, map.Size.z, IsFishingWater, loadedBodies, IsReefOrKelp,
+    public FishStockModel Stock => stock ??= new FishStockModel(map.Size.x, map.Size.z, IsFishingWater, loadedBodies, ReefWeightAt,
         LoadedFromOldWater ? WasFishingWater : null);
 
     public static FishStockModel For(Map map) => map.GetComponent<MapComponent_FishStock>().Stock;
@@ -80,6 +80,8 @@ public partial class MapComponent_FishStock : MapComponent
 
     public int KelpCellCount => Floor.KelpCount;
 
+    public int SeagrassCellCount => Floor.SeagrassCount;
+
     // The mark on one cell where it shows: landfill, a bridge or a floor over it hides reef and kelp, and taking that away
     // brings them back.
     public FloorMark MarkAt(int index) => Floor.MarkAt(index);
@@ -101,14 +103,21 @@ public partial class MapComponent_FishStock : MapComponent
 
     public bool IsKelp(IntVec3 cell) => MarkAt(cell).IsKelp();
 
-    // Reef or kelp: the floors where fish are densest, and which speed their water's regrowth (ADR 0016).
-    // An urchin barren's cells, barren or recovering, keep their mark but count as neither (threat events ticket 02).
-    public bool IsReefOrKelp(IntVec3 cell) => IsReefOrKelp(map.cellIndices.CellToIndex(cell));
+    // Reef, kelp or seagrass that shows: the floors urchins graze. An urchin barren's cells, barren or recovering, keep their
+    // mark but count as none of them (threat events ticket 02).
+    public bool IsHabitat(IntVec3 cell) => IsHabitat(map.cellIndices.CellToIndex(cell));
 
-    private bool IsReefOrKelp(int index) => Floor.Shows(index);
+    private bool IsHabitat(int index) => LiveMarkAt(index).IsHabitat();
 
-    // The catch chance's floor factor at a cell, and how divers rank dive spots: above 1 over reef and kelp, 1 elsewhere.
-    public float FloorFactorAt(int index) => FloorRules.FloorFactor(LiveMarkAt(index));
+    // What a cell counts toward its water's reef share, which speeds regrowth (ADR 0016, ADR 0030): 1 for reef and kelp, a half
+    // for seagrass, 0 for bare floor and for grazed or covered cells.
+    public float ReefWeightAt(int index) => Floor.ReefWeight(index);
+
+    public float ReefWeightAt(IntVec3 cell) => ReefWeightAt(map.cellIndices.CellToIndex(cell));
+
+    // The catch chance's floor factor at a cell, and how divers rank dive spots: highest over reef and kelp, then seagrass, 1 over
+    // bare floor.
+    public float FloorFactorAt(int index) => Floor.FloorFactor(index);
 
     public float FloorFactorAt(IntVec3 cell) => FloorFactorAt(map.cellIndices.CellToIndex(cell));
 
@@ -135,7 +144,7 @@ public partial class MapComponent_FishStock : MapComponent
         if (!change.Changed) return;
         // Cleared floor is no longer restored floor, and a nursery cell shades as waiting again.
         if (change.LeftGrown) nursery?.Notify_ShadeChanged(index);
-        stock?.Notify_FloorChanged(index, change.WasShown, change.IsShown);
+        stock?.Notify_FloorChanged(index, change.WasWeight, change.IsWeight);
         // Cleared floor is no longer grazed either: only reef and kelp can be barren (threat events ticket 02).
         if (mark == FloorMark.Bare) urchins.Remove(index);
         // The edge fade reaches one cell past the patch, which can sit in the next section.

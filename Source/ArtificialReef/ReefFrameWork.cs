@@ -45,6 +45,7 @@ public class WorkGiver_BuildReefFrame : WorkGiver_Scanner
         {
             yield return ArtificialReef.StarterDef.frameDef;
             yield return ArtificialReef.Def.frameDef;
+            yield return ArtificialReef.SeagrassDef.frameDef;
         }
     }
 

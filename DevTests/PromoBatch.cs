@@ -1973,7 +1973,7 @@ public sealed class PromoBatch : Batch
         CellRect barren = default;
         if (!SetUp(s, () =>
             {
-                var start = spot.Water.Where(c => floor.IsReefOrKelp(c)).OrderBy(c => c.DistanceToSquared(spot.Anchor)).FirstOrDefault();
+                var start = spot.Water.Where(c => floor.IsHabitat(c)).OrderBy(c => c.DistanceToSquared(spot.Anchor)).FirstOrDefault();
                 if (!start.IsValid || start == default) throw new SetupException("no kelp in the scene"); // not translated
                 if (ThreatEvents.Of(map).Start(ThreatKind.Urchins, start) == null) throw new SetupException("the urchin outbreak did not start"); // not translated
                 var cells = floor.BarrenCells.ToList();

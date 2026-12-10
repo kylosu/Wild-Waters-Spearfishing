@@ -296,7 +296,7 @@ def font(size):
     return ImageFont.load_default()
 
 
-def sheet(columns, path):
+def sheet(columns, path, title="Kelp forest overlay candidates (ticket 38)"):
     """Rows are sea depths, columns are overlays; each column heading names its overlay."""
     w, h = PATCH_CELLS[0] * CELL_PX, PATCH_CELLS[1] * CELL_PX
     gap, left, top, title_h = 16, 150, 70, 60
@@ -304,7 +304,7 @@ def sheet(columns, path):
     H = title_h + top + len(SEA) * (h + gap) + 40
     out = Image.new("RGB", (W, H), (24, 26, 28))
     d = ImageDraw.Draw(out)
-    d.text((16, 14), "Kelp forest overlay candidates (ticket 38)", fill=(235, 235, 235), font=font(28))
+    d.text((16, 14), title, fill=(235, 235, 235), font=font(28))
     d.text((16, H - 32), f"Game scale {CELL_PX} px per cell; overlay repeats every 8x8 cells; patch edges fade as "
            "SectionLayer_Reef draws them; deep at 0.7 strength. Sea is a flat fill.", fill=(170, 170, 170), font=font(16))
     fade = patch_strength(7)

@@ -10,7 +10,7 @@ namespace Spearfishing;
 // drops the plans with the component.
 public partial class MapComponent_FishStock
 {
-    // Cell index -> Reef, KelpBrown or KelpOlive.
+    // Cell index -> Reef, KelpBrown, KelpOlive or Seagrass.
     private readonly Dictionary<int, FloorMark> framePlans = new();
 
     public int PlannedFrameCount => framePlans.Count;
@@ -21,9 +21,11 @@ public partial class MapComponent_FishStock
     public FloorMark PlannedKind(IntVec3 cell) =>
         framePlans.TryGetValue(map.cellIndices.CellToIndex(cell), out FloorMark kind) ? kind : FloorMark.Reef;
 
-    // Plans a cell's kind: Reef, or a kelp colour (anything else counts as Reef). Replaces any plan the cell has.
+    // Plans a cell's kind: Reef, a kelp colour or Seagrass (anything else counts as Reef). Replaces any plan the cell has.
     public void PlanKind(IntVec3 cell, FloorMark kind) =>
-        framePlans[map.cellIndices.CellToIndex(cell)] = kind.IsKelp() ? kind : FloorMark.Reef;
+        framePlans[map.cellIndices.CellToIndex(cell)] = IsPlannable(kind) ? kind : FloorMark.Reef;
+
+    private static bool IsPlannable(FloorMark kind) => kind.IsKelp() || kind == FloorMark.Seagrass;
 
     public void DropPlan(IntVec3 cell) => framePlans.Remove(map.cellIndices.CellToIndex(cell));
 
@@ -69,6 +71,6 @@ public partial class MapComponent_FishStock
         framePlans.Clear();
         if (cells == null || kinds == null) return;
         for (int i = 0; i < cells.Count && i < kinds.Count; i++)
-            framePlans[cells[i]] = ((FloorMark)kinds[i]).IsKelp() ? (FloorMark)kinds[i] : FloorMark.Reef;
+            framePlans[cells[i]] = IsPlannable((FloorMark)kinds[i]) ? (FloorMark)kinds[i] : FloorMark.Reef;
     }
 }

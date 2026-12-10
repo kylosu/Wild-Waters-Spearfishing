@@ -11,7 +11,7 @@ public class CompProperties_ArtificialReef : CompProperties
     public CompProperties_ArtificialReef() => compClass = typeof(CompArtificialReef);
 }
 
-// A built reef starter or artificial reef growing into its planned kind (reef or kelp, MapComponent_FishStock.PlannedKind): it
+// A built reef starter or artificial reef growing into its planned kind (reef, kelp or seagrass, MapComponent_FishStock.PlannedKind): it
 // counts the ticks it has grown while fish stock management is on, and when they reach the growth time (NurserySettings, ticket 14) it marks its cell through the
 // reef grid (so its water's reef count and regrowth follow, ADR 0016) and removes itself. With management off the count waits;
 // on again it carries on (ADR 0015 revised).
@@ -26,7 +26,10 @@ public class CompArtificialReef : ThingComp
     public CompProperties_ArtificialReef Props => (CompProperties_ArtificialReef)props;
 
     // Read live from the settings, so a growing starter or frame is measured against a new target at once (ticket 14).
-    public int TicksToReef => NurserySettings.DaysFor(parent.def) * GenDate.TicksPerDay;
+    public int TicksToReef => NurserySettings.DaysFor(parent.def, Kind) * GenDate.TicksPerDay;
+
+    // The starter's planned kind decides its days (seagrass grows in half); a frame's def already says it.
+    private FloorMark Kind => parent.Spawned ? MapComponent_FishStock.Of(parent.Map).PlannedKind(parent.Position) : FloorMark.Reef;
 
     public int TicksGrown => ticksGrown;
 

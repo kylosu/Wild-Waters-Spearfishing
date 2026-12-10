@@ -488,7 +488,7 @@ public class PerformanceBatch : Batch
             new Designator_ZoneAdd_Spearfishing().DesignateMultiCell(cells);
             if (map.zoneManager.ZoneAt(anchor) is Zone_Spearfishing z && !zones.Contains(z)) zones.Add(z);
         }
-        int zonedReef = zones.Sum(z => z.Cells.Count(MapComponent_FishStock.Of(map).IsReefOrKelp));
+        int zonedReef = zones.Sum(z => z.Cells.Count(MapComponent_FishStock.Of(map).IsHabitat));
         ctx.Setup($"Developer painted {zones.Count} spearfishing zones of radius {ZoneRadius} centred {MinOffShore}-{MaxOffShore} cells off shore at " +
                   $"{string.Join(", ", anchors)}: {string.Join(", ", zones.Select(z => z.Cells.Count))} cells, {zonedReef} of them reef or kelp");
 

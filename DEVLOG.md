@@ -2,6 +2,16 @@
 
 <!-- Agent read route: read the newest entries; find others by searching `^## ` headings or `Post: not drafted`. -->
 
+## 2026-12-09: Seagrass meadows on warm coasts
+
+- Kind: milestone
+- What changed: Warm coasts, where kelp stops, now have seagrass meadows in the shallows, weaker fishing ground than reef but better than bare sand. Urchins graze it, the reef nursery can grow it, and it carries on past the map edge with Endless Horizon.
+- What was wrong: Warm coasts had reef and nothing else, so their sea floor looked emptier than a cool coast's.
+- Before: none (new).
+- After: the approved art (approved 2026-12-10), shipped in 0.5.0. Stills are `work/seagrass/reef-look-deployed-shallow-seagrass-tint.png` and `work/seagrass/reef-look-deployed-deep-seagrass-tint.png` in the main checkout; the edge still `work/seagrass/horizon-edge-seagrass-ticket05.png` predates the approved tint.
+- Asset: not built
+- Post: not drafted
+
 ## 2026-12-01: Fixed changing into and out of dive gear
 
 - Kind: mistake-fixed
