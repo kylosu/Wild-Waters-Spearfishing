@@ -103,7 +103,7 @@ public static class DiveKit
     {
         if (!OdysseyFish.WillingToFish(pawn)) return false;
         foreach (Zone zone in pawn.Map.zoneManager.AllZones)
-            if (zone is Zone_Spearfishing { WorthADive: true }) return true;
+            if (zone is Zone_Spearfishing { Allowed: true, WorthADive: true }) return true;
         return false;
     }
 

@@ -69,6 +69,7 @@ public class FloatMenuOptionProvider_Spearfish : FloatMenuOptionProvider
         if (!OdysseyFish.WillingToFish(pawn)) return "Spearfishing_OrderUnwilling".Translate();
         if (!DiveKit.SpearAtHand(pawn)) return "Spearfishing_OrderNoSpear".Translate();
         if (!SpearfishingUtility.RestedForATrip(pawn)) return "Spearfishing_OrderTooTired".Translate();
+        if (!zone.Allowed) return "Spearfishing_ZoneNotAllowed".Translate();
         if (!zone.WorthADive) return zone.NotWorthADiveText;
         return null;
     }

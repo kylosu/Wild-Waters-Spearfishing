@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
   <Spearfishing_ZoneLabel>spearfishing zone</Spearfishing_ZoneLabel>
+  <!-- Fills vanilla's "Show all {0} zones" and "Hide all {0} zones" on the zone's Hide button. -->
+  <Spearfishing_ZoneGroup>spearfishing</Spearfishing_ZoneGroup>
   <Spearfishing_DesignatorZoneDesc>Mark open water where divers may spearfish: the sea, deep lakes and deep rivers, wherever colonists swim. Not land, beaches, shallow or frozen water, marsh, toxic water or water under a rock roof.</Spearfishing_DesignatorZoneDesc>
   <Spearfishing_StatsReport_Swimming>Swimming</Spearfishing_StatsReport_Swimming>
   <Spearfishing_ZoneRefused_Land>A spearfishing zone needs open water, not land.</Spearfishing_ZoneRefused_Land>
@@ -17,6 +19,9 @@
   <Spearfishing_ZoneFishRegrowthTip>Fish regrow fastest when the water is about half full, and slowly when it is nearly empty or nearly full.</Spearfishing_ZoneFishRegrowthTip>
   <Spearfishing_ZoneFishRegrowthReefTip>Base regrowth {0} a day. Reef, kelp and seagrass: {1} of this water, adding {1}. Seagrass counts half.</Spearfishing_ZoneFishRegrowthReefTip>
   <Spearfishing_ZoneNotWorthADive>Too few fish left to be worth a dive.</Spearfishing_ZoneNotWorthADive>
+  <Spearfishing_CommandAllowSpearfishing>Allow spearfishing</Spearfishing_CommandAllowSpearfishing>
+  <Spearfishing_CommandAllowSpearfishingDesc>When off, divers leave this zone alone, and anyone already diving here heads home.</Spearfishing_CommandAllowSpearfishingDesc>
+  <Spearfishing_ZoneNotAllowed>Spearfishing is turned off in this zone.</Spearfishing_ZoneNotAllowed>
   <Spearfishing_ZoneFishDownLimit>Fish-down limit: {0}</Spearfishing_ZoneFishDownLimit>
   <Spearfishing_ZoneBelowFishDownLimit>Below this zone's fish-down limit. Divers wait until the fish come back.</Spearfishing_ZoneBelowFishDownLimit>
   <Spearfishing_LowerFishDownLimit>Lower fish-down limit</Spearfishing_LowerFishDownLimit>

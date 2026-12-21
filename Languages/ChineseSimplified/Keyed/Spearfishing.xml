@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
 	<Spearfishing_ZoneLabel>鱼叉捕鱼区</Spearfishing_ZoneLabel>
+	<Spearfishing_ZoneGroup>鱼叉捕鱼</Spearfishing_ZoneGroup>
 	<Spearfishing_DesignatorZoneDesc>标记潜水者可以叉鱼的开阔水域：海、深水湖和深水河，即殖民者会游泳的任何水域。陆地、海滩、浅水、冰冻水域、沼泽、有毒水域和岩石屋顶下的水域不可选。</Spearfishing_DesignatorZoneDesc>
 	<Spearfishing_StatsReport_Swimming>游泳</Spearfishing_StatsReport_Swimming>
 	<Spearfishing_ZoneRefused_Land>鱼叉捕鱼区需要开阔水域，不能是陆地。</Spearfishing_ZoneRefused_Land>
@@ -111,4 +112,7 @@
 	<Spearfishing_OrderTooTired>太累了，游不出去</Spearfishing_OrderTooTired>
 	<Spearfishing_OrderTooCold>水太冷</Spearfishing_OrderTooCold>
 	<Spearfishing_OrderUnwilling>意识形态禁止杀鱼</Spearfishing_OrderUnwilling>
+	<Spearfishing_CommandAllowSpearfishing>允许鱼叉捕鱼</Spearfishing_CommandAllowSpearfishing>
+	<Spearfishing_CommandAllowSpearfishingDesc>关闭后，潜水者不会前往该区域，已在此潜水的人会返回。</Spearfishing_CommandAllowSpearfishingDesc>
+	<Spearfishing_ZoneNotAllowed>该区域已关闭鱼叉捕鱼。</Spearfishing_ZoneNotAllowed>
 </LanguageData>

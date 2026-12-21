@@ -50,7 +50,7 @@ public abstract class JobDriver_DiveTrip : JobDriver_SeaTrip
     {
         if (stringer >= SpearfishingUtility.StringerCapacity(pawn)) return true;
         Zone_Spearfishing zone = Zone;
-        return zone == null || !zone.WorthADive;
+        return zone == null || !zone.Allowed || !zone.WorthADive;
     }
 
     // Multiplier on the catch chance from the diver's gear, and on each dive's length: the dive success stat the mask raises.

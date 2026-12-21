@@ -54,7 +54,7 @@ public static partial class WavesBridge
     // Soft surf leans on Waves internals that can change meaning without changing name, so it applies itself only on the Waves
     // versions it was tested with, kept in this one pair (inclusive). Confirming a new Waves version is a change here.
     private const string WavesId = "patrickschwarzer.waves"; // not translated
-    private const string SoftSurfTestedFrom = "1.5.0", SoftSurfTestedTo = "1.5.1"; // not translated
+    private const string SoftSurfTestedFrom = "1.5.0", SoftSurfTestedTo = "1.5.4"; // not translated
     private static readonly Version testedFrom = Release(Version.Parse(SoftSurfTestedFrom)), testedTo = Release(Version.Parse(SoftSurfTestedTo));
     private static string realWavesVersion;
     private static bool realWavesVersionRead;

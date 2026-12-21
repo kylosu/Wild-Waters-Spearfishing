@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
 	<Spearfishing_ZoneLabel>зона подводной охоты</Spearfishing_ZoneLabel>
+	<Spearfishing_ZoneGroup>подводной охоты</Spearfishing_ZoneGroup>
 	<Spearfishing_DesignatorZoneDesc>Отметьте открытую воду, где ныряльщики могут вести подводную охоту: море, глубокие озёра и глубокие реки, везде, где плавают колонисты. Не суша, пляжи, мелкая или замёрзшая вода, болота, токсичная вода и вода под каменной крышей.</Spearfishing_DesignatorZoneDesc>
 	<Spearfishing_StatsReport_Swimming>Плавание</Spearfishing_StatsReport_Swimming>
 	<Spearfishing_ZoneRefused_Land>Зоне подводной охоты нужна открытая вода, а не суша.</Spearfishing_ZoneRefused_Land>
@@ -111,4 +112,7 @@
 	<Spearfishing_OrderTooTired>слишком устал, чтобы плыть</Spearfishing_OrderTooTired>
 	<Spearfishing_OrderTooCold>вода слишком холодная</Spearfishing_OrderTooCold>
 	<Spearfishing_OrderUnwilling>идеология запрещает убивать рыбу</Spearfishing_OrderUnwilling>
+	<Spearfishing_CommandAllowSpearfishing>Разрешить подводную охоту</Spearfishing_CommandAllowSpearfishing>
+	<Spearfishing_CommandAllowSpearfishingDesc>Когда выключено, ныряльщики не трогают эту зону, а те, кто уже ныряет здесь, возвращаются домой.</Spearfishing_CommandAllowSpearfishingDesc>
+	<Spearfishing_ZoneNotAllowed>Подводная охота в этой зоне выключена.</Spearfishing_ZoneNotAllowed>
 </LanguageData>

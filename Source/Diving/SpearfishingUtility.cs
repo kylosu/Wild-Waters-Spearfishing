@@ -51,8 +51,9 @@ public static class SpearfishingUtility
 
     public static int FreediveCycleTicks(Pawn pawn) => FreediveTicks(pawn) + DiveRules.FloatTicks;
 
+    // Only Waves swimming drains Rest in the water; in shallow-water mode a tired pawn can still wade out.
     public static bool RestedForATrip(Pawn pawn) =>
-        pawn.needs?.rest == null || pawn.needs.rest.CurLevelPercentage >= DiveRules.MinRestToStart;
+        !WavesBridge.WavesSwimming || pawn.needs?.rest == null || pawn.needs.rest.CurLevelPercentage >= DiveRules.MinRestToStart;
 
     public static int StringerCapacity(Pawn pawn) =>
         Mathf.Max(1, Mathf.RoundToInt(pawn.GetStatValue(SpearfishingDefOf.Spearfishing_StringerCapacity)));
@@ -93,7 +94,7 @@ public static class SpearfishingUtility
         int cycleTicks = ShortestDiveCycleTicks(pawn);
         foreach (Zone zone in pawn.Map.zoneManager.AllZones)
         {
-            if (zone is not Zone_Spearfishing fishing || !fishing.WorthADive) continue;
+            if (zone is not Zone_Spearfishing fishing || !fishing.Allowed || !fishing.WorthADive) continue;
             float distance = pawn.Position.DistanceToSquared(fishing.Cells[0]);
             if (distance >= bestDistance) continue;
             IntVec3 spot = pickSpot(pawn, fishing);

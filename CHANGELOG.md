@@ -2,6 +2,23 @@
 
 <!-- Agent read route: read only the newest relevant release; locate older versions by searching `^## ` headings. -->
 
+## 2026-12-21
+
+Version 0.5.2.
+
+### Added
+
+- Spearfishing zones have a Hide button, like vanilla zones. Click it to hide that zone's overlay, or right-click it to show or hide every zone or every spearfishing zone. Hidden zones still work, and stay hidden after a save and reload.
+- Spearfishing zones have an Allow spearfishing toggle, like vanilla's Allow fishing. Turn it off and divers leave that zone alone, and anyone already diving there heads home. Zones start with it on, including those in existing saves.
+
+### Changed
+
+- Without Waves swimming, colonists no longer need 60% Rest to go spearfishing, snorkeling, culling urchins or building reef frames. Shallow water doesn't tire them, so "too tired to swim out" now appears only when Waves swimming is on.
+
+### Fixed
+
+- Soft surf is on again with Waves 1.5.4. Waves updates after 1.5.1 had switched it off as untested.
+
 ## 2026-12-10
 
 Version 0.5.1.

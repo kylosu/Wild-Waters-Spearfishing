@@ -17,6 +17,12 @@ public class Zone_Spearfishing : Zone
     // keeps its own, even on shared water (ticket 07).
     private float fishDownLimit = FishStockRules.DefaultFishDownLimit;
 
+    // The player's on/off switch, like vanilla's "Allow fishing" on Zone_Fishing: divers leave a zone that is off alone, and a
+    // diver already out heads home. Saved with the zone.
+    private bool allowed = true;
+
+    public bool Allowed => allowed;
+
     // The zone's view of its body of water. Built on first use, because cells loaded from a save bypass AddCell.
     [Unsaved] private ZoneFishStock fishStock;
 
@@ -198,7 +204,8 @@ public class Zone_Spearfishing : Zone
         if (FishStockManagement.On) text += PredatorThreat.InspectLine(Map, Stock.Body);
         bool management = FishStockManagement.On;
         if (management && FishCapacity > 0f) text += "\n" + "Spearfishing_ZoneFishDownLimit".Translate(fishDownLimit.ToStringPercent());
-        if (FishCapacity > 0f && !WorthADive) text += "\n" + NotWorthADiveText;
+        if (!allowed) text += "\n" + "Spearfishing_ZoneNotAllowed".Translate();
+        else if (FishCapacity > 0f && !WorthADive) text += "\n" + NotWorthADiveText;
         return text;
     }
 
@@ -210,14 +217,25 @@ public class Zone_Spearfishing : Zone
     {
         base.ExposeData();
         Scribe_Values.Look(ref fishDownLimit, "fishDownLimit", FishStockRules.DefaultFishDownLimit);
+        Scribe_Values.Look(ref allowed, "allowed", true);
         if (Scribe.mode == LoadSaveMode.PostLoadInit) fishDownLimit = FishStockRules.ClampFishDownLimit(fishDownLimit);
     }
 
-    // With fish stock management on, buttons to step this zone's fish-down limit down (a burst of fish in a famine) or up
-    // (rest the water). With several zones selected, each steps its own limit.
+    // The Hide toggle, first as on vanilla's zones, then the allow toggle with vanilla's icon and forbid hotkey. With fish stock management on, buttons to step this zone's fish-down
+    // limit down (a burst of fish in a famine) or up (rest the water). With several zones selected, each steps its own limit.
     public override IEnumerable<Gizmo> GetGizmos()
     {
+        yield return new Command_Hide_ZoneSpearfishing(this);
         foreach (Gizmo gizmo in base.GetGizmos()) yield return gizmo;
+        yield return new Command_Toggle
+        {
+            defaultLabel = "Spearfishing_CommandAllowSpearfishing".Translate(),
+            defaultDesc = "Spearfishing_CommandAllowSpearfishingDesc".Translate(),
+            icon = TexCommand.ForbidOff,
+            hotKey = KeyBindingDefOf.Command_ItemForbid,
+            isActive = () => allowed,
+            toggleAction = () => allowed = !allowed,
+        };
         if (!FishStockManagement.On) yield break;
         string current = fishDownLimit.ToStringPercent();
         yield return new Command_Action
